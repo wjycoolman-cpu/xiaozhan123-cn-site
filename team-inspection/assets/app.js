@@ -1365,7 +1365,7 @@ function renderReport(){
   }catch(e){toast(e.name==='AbortError'?'下载等待超时，请重新导出完整清单':e.message)}
   finally{renderReport.exportBusy=false;b.disabled=false;b.textContent='下载汇总图片 JPG';const current=$('#jpgexport');if(current)current.disabled=false}
  };
- $('#svgexport').onclick=()=>{const exportDay=day,a=document.createElement('a');a.href=appURL('/api/report.svg?date='+encodeURIComponent(exportDay));a.download=downloadName('点检汇总-'+exportDay+'.svg');a.click();toast('汇总图片包含当日清单和全部照片')};
+ $('#svgexport').onclick=()=>{const exportDay=day,a=document.createElement('a');a.href=appURL('/api/report.svg?date='+encodeURIComponent(exportDay));a.download=downloadName('点检汇总-'+exportDay+'.svg');document.body.append(a);a.click();a.remove();toast('汇总图片包含当日清单和全部照片')};
  $('#printreport').onclick=()=>window.print();
  $('#csvexport').onclick=exportCSV;
 }
