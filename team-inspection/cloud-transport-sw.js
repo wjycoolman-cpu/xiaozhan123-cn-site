@@ -16,6 +16,7 @@ self.addEventListener('fetch',event=>{
   const headers=new Headers();for(const key of ['Content-Type','X-CSRF-Token'])if(event.request.headers.has(key))headers.set(key,event.request.headers.get(key));
   headers.set('X-Inspection-Client','website-v1');const token=await session(name);if(token)headers.set('X-Inspection-Session',token);
   const route=u.pathname.slice(ROOT.length)+u.search;
+  if(!token&&['/api/me','/demo/api/me'].includes(route.split('?')[0]))return new Response(JSON.stringify({error:'请先登录'}),{status:401,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
   try{
    const response=await fetch(BACKEND+route,{method:event.request.method,headers,body:['GET','HEAD'].includes(event.request.method)?undefined:await event.request.arrayBuffer(),mode:'cors',credentials:'omit',cache:'no-store',redirect:'error'});
    const next=response.headers.get('X-Inspection-Session');if(next)await session(name,next);

@@ -1,6 +1,6 @@
 'use strict';
 (async()=>{
- const root=new URL('.',document.currentScript.src);
+ const config=document.currentScript,root=new URL('.',config.src),runtime=config.dataset.runtime;
  document.addEventListener('click',async event=>{
   const link=event.target.closest?.('a[download]');if(!link)return;
   const url=new URL(link.href,location.href);
@@ -17,6 +17,6 @@
   await navigator.serviceWorker.register(new URL('cloud-transport-sw.js',root),{scope:root.pathname,updateViaCache:'none'});
   await navigator.serviceWorker.ready;
   if(!navigator.serviceWorker.controller)await new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
-  for(const name of ['drafts.js','tool-expiry.js','inspection-invites.js','daily-confirmation.js','app.js'])await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('assets/'+name,root);s.onload=resolve;s.onerror=reject;document.body.appendChild(s)});
+  await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('assets/'+runtime,root);s.onload=resolve;s.onerror=reject;document.body.appendChild(s)});
  }catch(error){document.getElementById('root').textContent=error.message||'系统加载失败，请刷新重试。'}
 })();
