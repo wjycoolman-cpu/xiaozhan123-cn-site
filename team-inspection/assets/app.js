@@ -873,7 +873,7 @@ function renderBackgroundStatus(){
  const records=new Map(backgroundStatusRows.map(record=>[record.instance,record]));
  for(const job of backgroundSubmissions.values())if(backgroundCurrent(job))records.set(job.id,{instance:job.id,name:job.name,state:job.busy?job.stage:job.stage==='completed'||job.stage==='revoked'?job.stage:'paused'});
  const labels={uploading:'照片上传中',confirming:'提交确认中',paused:'失败待处理 · 从本机草稿继续或核对',completed:'服务器确认完成',revoked:'服务器确认已撤销'};
- node.hidden=!records.size;
+ for(const [id,record] of records)if(['completed','revoked'].includes(record.state))records.delete(id);node.hidden=!records.size;
  node.innerHTML=records.size?`<b>你的后台提交</b><ul>${[...records.values()].map(record=>`<li class="upload-${esc(record.state)}">${esc(record.name||'点检项目')} ${esc(record.instance.match(/:(\d{4}-\d{2}-\d{2})(?::|$)/)?.[1]||'')} · ${labels[record.state]||labels.paused}</li>`).join('')}</ul><p class="small">可以在系统内继续操作。锁屏或关闭浏览器可能暂停，重新打开后可从本机草稿继续。</p>`:'';
 }
 async function refreshBackgroundStatus(){
