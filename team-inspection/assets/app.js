@@ -1400,8 +1400,8 @@ async function autoRefresh(){
 }
 setInterval(autoRefresh,30000);
 window.addEventListener('offline',()=>connectionNotice('网络可能已断开。已保存的草稿会保留，操作失败时可在恢复网络后重试。'));
-window.addEventListener('online',()=>{connectionNotice('检测到网络变化，可以刷新进度；照片草稿仍保留。');autoRefresh()});
-if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshBackgroundStatus().catch(()=>{});resumeBackgroundSubmissions();autoRefresh()}});
+window.addEventListener('online',()=>{if(!me&&$('#reconnect')){bootstrap();return}connectionNotice('检测到网络变化，可以刷新进度；照片草稿仍保留。');autoRefresh()});
+if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!me&&$('#reconnect')){bootstrap();return}refreshBackgroundStatus().catch(()=>{});resumeBackgroundSubmissions();autoRefresh()}});
 bootstrap();
 
 function personNames(keys,users){return keys.map(k=>users.find(u=>u.key===k)?.name||k).join('、')}
