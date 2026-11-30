@@ -45,7 +45,7 @@ async function api(path,body,ctx){
   const res=await fetch(url,{method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:body===undefined?undefined:JSON.stringify(body),...(controller?{signal:controller.signal}:{})});
   let data;try{data=await res.json()}catch{const error=Error('服务暂时没有返回有效内容，请重试');error.code='network_error';throw error}
   if(generation!==authVersion)throw sessionChanged();if(ctx)assertSession(ctx);
-  if(!res.ok){const error=Error(data.error||'请求失败');error.status=res.status;error.code=data.code;error.data=data;error.draft=data.draft;
+  if(!res.ok){const error=Error(typeof data.error==='string'?data.error.replace(/Mac/g,'云端'):'请求失败');error.status=res.status;error.code=data.code;error.data=data;error.draft=data.draft;
    if(res.status===401&&path!='/api/login'){stopCamera();loginPage()}
    throw error;
   }

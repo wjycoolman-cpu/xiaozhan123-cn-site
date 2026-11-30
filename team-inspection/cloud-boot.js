@@ -82,6 +82,8 @@ function installInspectionPageTransport(root){
  async function start(){
  if(loading||loaded)return;loading=true;
  try{
+  if(typeof indexedDB==='undefined')throw Error('当前浏览器无法保存登录和草稿，请使用系统浏览器的普通模式打开。');
+  if(typeof document.createElement('dialog').showModal!=='function')throw Error('当前浏览器版本过旧，请更新浏览器后打开点检系统。');
   let workerReady=false;
   try{if(navigator.serviceWorker&&typeof navigator.serviceWorker.register==='function'){
    const register=navigator.serviceWorker.register(new URL('cloud-transport-sw.js',root),{scope:root.pathname,updateViaCache:'none'});
