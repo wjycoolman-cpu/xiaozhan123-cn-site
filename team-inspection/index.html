@@ -874,8 +874,26 @@ dialog > .demo-banner { margin-bottom: 18px; }
 
 /* 顶部航空发动机图片 */
 @media screen { .main { --engine-image: url("./assets/original-5ebd3971058b0cc7.jpg"); } }
+
+/* Local adjustment: retain original navigation, make room for daily tasks.
+   Logo 42x34 mobile, one compact brand row; account controls stay reachable. */
+:root { --inspection-logo-width: 48px; --inspection-logo-height: 38px; }
+.sidebar .brand { gap: 8px; font-size: 18px; }
+.sidebar .brand-logo { width: var(--inspection-logo-width); height: var(--inspection-logo-height); }
+.login .brand { padding: 12px 20px; gap: 10px; }
+.login .brand-logo { width: 56px; height: 42px; }
+@media screen and (max-width: 650px) {
+  :root { --inspection-logo-width: 42px; --inspection-logo-height: 34px; }
+  .sidebar { gap: 2px 8px; padding-top: max(5px, env(safe-area-inset-top, 0px)); padding-bottom: 5px; }
+  .sidebar .brand { flex: 1 1 auto; gap: 7px; font-size: 15px; min-height: 34px; }
+  .profile { flex: 1 0 100%; }
+  .profile > div:last-child { margin: 0; }
+  .profile button { min-height: 36px; padding: 5px 9px; }
+  .login .brand { padding: 10px 20px; }
+  .login .brand-logo { width: 48px; height: 36px; }
+}
 </style>
-  <link rel="preload" as="script" href="./assets/runtime.a1b3cea65d90dfb7.js">
+  <link rel="preload" as="script" href="./assets/runtime.d469478ee4f32337.js">
   <link rel="preconnect" href="https://team-inspection-357327-11-1458711699.sh.run.tcloudbase.com" crossorigin>
 </head>
 <body data-initial-login="true" data-web-base="/team-inspection">
@@ -887,6 +905,6 @@ document.addEventListener('submit',event=>{if(document.body.dataset.initialLogin
 document.getElementById('togglepassword').onclick=()=>{const p=document.getElementById('password'),b=document.getElementById('togglepassword');p.type=p.type==='password'?'text':'password';b.textContent=p.type==='password'?'显示':'隐藏'};
 try{if(localStorage.getItem('inspection-active:'+document.body.dataset.webBase)==='1'){document.getElementById('login').hidden=true;document.querySelector('.login h1').textContent='正在读取点检…';document.querySelector('.login-lead').textContent='';document.querySelector('.login-footnote').hidden=true}}catch{}
 </script>
-  <script async data-runtime="runtime.a1b3cea65d90dfb7.js" src="./cloud-boot.6cca78eb079d9602.js"></script>
+  <script async data-runtime="runtime.d469478ee4f32337.js" src="./cloud-boot.afd6dcd97099337b.js"></script>
 </body>
 </html>

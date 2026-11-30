@@ -865,3 +865,21 @@ dialog > .demo-banner { margin-bottom: 18px; }
 
 /* 顶部航空发动机图片 */
 @media screen { .main { --engine-image: url("./original-5ebd3971058b0cc7.jpg"); } }
+
+/* Local adjustment: retain original navigation, make room for daily tasks.
+   Logo 42x34 mobile, one compact brand row; account controls stay reachable. */
+:root { --inspection-logo-width: 48px; --inspection-logo-height: 38px; }
+.sidebar .brand { gap: 8px; font-size: 18px; }
+.sidebar .brand-logo { width: var(--inspection-logo-width); height: var(--inspection-logo-height); }
+.login .brand { padding: 12px 20px; gap: 10px; }
+.login .brand-logo { width: 56px; height: 42px; }
+@media screen and (max-width: 650px) {
+  :root { --inspection-logo-width: 42px; --inspection-logo-height: 34px; }
+  .sidebar { gap: 2px 8px; padding-top: max(5px, env(safe-area-inset-top, 0px)); padding-bottom: 5px; }
+  .sidebar .brand { flex: 1 1 auto; gap: 7px; font-size: 15px; min-height: 34px; }
+  .profile { flex: 1 0 100%; }
+  .profile > div:last-child { margin: 0; }
+  .profile button { min-height: 36px; padding: 5px 9px; }
+  .login .brand { padding: 10px 20px; }
+  .login .brand-logo { width: 48px; height: 36px; }
+}

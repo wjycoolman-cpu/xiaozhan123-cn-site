@@ -27,7 +27,7 @@ async function api(path,body,ctx){
  if(ctx)assertSession(ctx);
  const url=appURL(path);
  const generation=authVersion,controller=typeof AbortController==='function'?new AbortController():null;
- const timeout=controller?setTimeout(()=>controller.abort(),body===undefined?20000:path==='/api/capture'?120000:90000):null;
+ const timeout=controller?setTimeout(()=>controller.abort(),body===undefined?40000:path==='/api/login'?40000:path==='/api/capture'?120000:90000):null;
  try{
   const res=await fetch(url,{method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:body===undefined?undefined:JSON.stringify(body),...(controller?{signal:controller.signal}:{})});
   let data;try{data=await res.json()}catch{const error=Error('服务暂时没有返回有效内容，请重试');error.code='network_error';throw error}
@@ -108,7 +108,7 @@ async function bootstrap(){
  const serial=++bootstrapSerial;
  try{const user=await api('/api/me');if(serial!==bootstrapSerial)return;delete document.body.dataset.initialLogin;delete document.body.dataset.loginQueued;try{localStorage.setItem('inspection-active:'+(document.body.dataset.webBase||APP_BASE),'1')}catch{}authVersion++;resetBackgroundStatus();taskLoadFailure=null;toolExpiryUI?.reset();me=user;csrf=user.csrf;day=user.today;page=user.admin||user.observer?'overview':'tasks';filter='pending';search='';localDrafts=[];lastLoadedView='';shell();if(user.force_change)return changePassword(true);await load()}
  catch(error){if(error.obsolete||serial!==bootstrapSerial)return;if(error.status===401)return;if(me){connectionNotice(error.message);return}
-  $('#root').innerHTML=`<div class="login">${demoBanner()}<div class="brand"><span class="brand-logo" role="img" aria-label="生产准备组班组标识"></span><span>班组点检</span></div><section class="panel"><h1>暂时连接不上系统</h1><p class="muted">请检查手机网络，并确认点检电脑已开机、登录且联网。已经保存的草稿仍会保留。</p><p class="error" role="status">${esc(error.message)}</p><button id="reconnect" class="primary">重新连接</button></section></div>`;
+  $('#root').innerHTML=`<div class="login">${demoBanner()}<div class="brand"><span class="brand-logo" role="img" aria-label="生产准备组班组标识"></span><span>班组点检</span></div><section class="panel"><h1>暂时连接不上系统</h1><p class="muted">连接暂时中断，登录记录和已保存的草稿会保留。</p><p class="error" role="status">${esc(error.message)}</p><button id="reconnect" class="primary">重新连接</button></section></div>`;
   $('#reconnect').onclick=()=>bootstrap();
  }
 }

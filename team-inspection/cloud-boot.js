@@ -13,16 +13,17 @@
   }catch(error){if(typeof toast==='function')toast(error.message)}
  },true);
  let loading=false,loaded=false;
+ const bounded=(promise,ms)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('连接超时，请点击重试')),ms);promise.then(value=>{clearTimeout(timer);resolve(value)},error=>{clearTimeout(timer);reject(error)})});
  async function start(){
  if(loading||loaded)return;loading=true;
  try{
   if(!('serviceWorker' in navigator))throw Error('当前浏览器不支持安全连接，请使用最新版浏览器打开。');
-  await navigator.serviceWorker.register(new URL('cloud-transport-sw.js',root),{scope:root.pathname,updateViaCache:'none'});
-  await navigator.serviceWorker.ready;
-  if(!navigator.serviceWorker.controller)await new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
-  await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('assets/'+runtime,root);s.onload=resolve;s.onerror=reject;document.body.appendChild(s)});
+  await bounded(navigator.serviceWorker.register(new URL('cloud-transport-sw.js',root),{scope:root.pathname,updateViaCache:'none'}),15000);
+  await bounded(navigator.serviceWorker.ready,15000);
+  if(!navigator.serviceWorker.controller)await bounded(new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true})),10000);
+  await new Promise((resolve,reject)=>{const s=document.createElement('script'),timer=setTimeout(()=>{s.remove();reject(Error('页面加载超时，请点击重试'))},20000);s.src=new URL('assets/'+runtime,root);s.onload=()=>{clearTimeout(timer);resolve()};s.onerror=()=>{clearTimeout(timer);s.remove();reject(Error('页面加载失败，请点击重试'))};document.body.appendChild(s)});
   loaded=true;
- }catch(error){const e=document.getElementById('loginerror'),b=document.getElementById('loginbutton');if(e)e.textContent=error.message||'连接未完成，请点击重试';if(b){b.disabled=false;b.textContent='重试连接'}}
+ }catch(error){const e=document.getElementById('loginerror'),b=document.getElementById('loginbutton'),f=document.getElementById('login');if(f)f.hidden=false;const h=document.querySelector('.login h1');if(h)h.textContent='连接未完成';if(e)e.textContent=error.message||'连接未完成，请点击重试';if(b){b.disabled=false;b.textContent='重试连接'}}
  finally{loading=false}
  }
  window.__inspectionRetry=start;start();
