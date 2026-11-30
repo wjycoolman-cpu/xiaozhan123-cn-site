@@ -59,7 +59,7 @@ function installInspectionPageTransport(root){
   });
  }
  new MutationObserver(scan).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
- window.addEventListener('pagehide',()=>{for(const state of images.values()){state.controller.abort();if(state.blob)URL.revokeObjectURL(state.blob)}images.clear()});scan();
+ window.addEventListener('pagehide',event=>{if(event.persisted)return;for(const state of images.values()){state.controller.abort();if(state.blob)URL.revokeObjectURL(state.blob)}images.clear()});scan();
 }
 
 ;
@@ -83,11 +83,11 @@ function installInspectionPageTransport(root){
  if(loading||loaded)return;loading=true;
  try{
   let workerReady=false;
-  if('serviceWorker' in navigator){
+  try{if(navigator.serviceWorker&&typeof navigator.serviceWorker.register==='function'){
    const register=navigator.serviceWorker.register(new URL('cloud-transport-sw.js',root),{scope:root.pathname,updateViaCache:'none'});
    if(navigator.serviceWorker.controller){workerReady=true;register.catch(()=>{})}
    else try{await bounded(register.then(()=>navigator.serviceWorker.ready),3000);if(!navigator.serviceWorker.controller)await bounded(new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true})),1000);workerReady=!!navigator.serviceWorker.controller}catch{}
-  }
+  }}catch{}
   if(!workerReady)installInspectionPageTransport(root);
   await new Promise((resolve,reject)=>{const s=document.createElement('script'),timer=setTimeout(()=>{s.remove();reject(Error('页面加载超时，请点击重试'))},20000);s.src=new URL('assets/'+runtime,root);s.onload=()=>{clearTimeout(timer);resolve()};s.onerror=()=>{clearTimeout(timer);s.remove();reject(Error('页面加载失败，请点击重试'))};document.body.appendChild(s)});
   loaded=true;
