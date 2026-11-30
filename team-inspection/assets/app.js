@@ -1,3 +1,16 @@
+// Bound browser permission waits; a late camera result must not stay active.
+async function openInspectionCamera(constraints) {
+ if(!navigator.mediaDevices?.getUserMedia)throw Error('当前浏览器不支持相机，请使用支持相机的浏览器打开');
+ return new Promise((resolve,reject)=>{
+  let finished=false;
+  const timer=setTimeout(()=>{finished=true;reject(Error('相机等待超时，请允许相机权限后点“重新开启相机”'))},12000);
+  navigator.mediaDevices.getUserMedia(constraints).then(media=>{
+   if(finished){media.getTracks().forEach(track=>track.stop());return}
+   finished=true;clearTimeout(timer);resolve(media);
+  },error=>{if(finished)return;finished=true;clearTimeout(timer);reject(error)});
+ });
+}
+
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const APP_BASE=document.body?.dataset?.appBase||'';
@@ -550,13 +563,13 @@ async function confirmPhotoReceipt(ctx,id){
  assertSession(ctx);
  if(serial!==dialogSerial)return;
  if(finalBackgroundConflict(snapshot))return confirmBackgroundConflict(ctx,id,snapshot);
- if(snapshot.background_submission&&!snapshot.submission_photos?.length)return toast('这批照片尚未提交到 Mac，当前无法继续这项任务，本机原照片和备注仍保留。');
+ if(snapshot.background_submission&&!snapshot.submission_photos?.length)return toast('这批照片尚未提交到 云端，当前无法继续这项任务，本机原照片和备注仍保留。');
  if(!Array.isArray(snapshot.submission_photos)||!snapshot.submission_photos.length||typeof snapshot.submission_id!=='string'||!/^[A-Za-z0-9_-]{8,100}$/.test(snapshot.submission_id))return toast('这份草稿没有可核对的提交标识，原内容仍保留');
  confirmSubmissionReceipt(ctx,{instance:id,client_id:snapshot.submission_id},receipt=>settlePhotoDraft(ctx,id,snapshot,receipt));
 }
 function confirmBackgroundConflict(ctx,id,snapshot){
  if(me?.user_key!==ctx.user||authVersion!==ctx.authVersion||!finalBackgroundConflict(snapshot))return;
- showDialog('<h2>核对后台提交冲突</h2><p>Mac 上的草稿已变化。系统会先核对原提交编号。如果已落账，会显示原提交结果；如果尚未落账，会请 Mac 作废旧编号，再解除本机锁定。照片和备注会保留，供你重新核对。</p><div class="row"><button type="button" data-close>返回</button><button type="button" id="confirmbackgroundrelease" class="primary">核对并解除锁定</button></div><p id="backgroundreleasestatus" role="status"></p>');
+ showDialog('<h2>核对后台提交冲突</h2><p>云端 上的草稿已变化。系统会先核对原提交编号。如果已落账，会显示原提交结果；如果尚未落账，会请 云端 作废旧编号，再解除本机锁定。照片和备注会保留，供你重新核对。</p><div class="row"><button type="button" data-close>返回</button><button type="button" id="confirmbackgroundrelease" class="primary">核对并解除锁定</button></div><p id="backgroundreleasestatus" role="status"></p>');
  const serial=dialogSerial,button=$('#confirmbackgroundrelease'),key=draftSyncKey({user:ctx.user,id});
  const current=()=>serial===dialogSerial&&$('#dialog').open&&me?.user_key===ctx.user&&authVersion===ctx.authVersion;
  button.onclick=async()=>{
@@ -581,7 +594,7 @@ function confirmBackgroundConflict(ctx,id,snapshot){
     const latest=await DraftStore.get(ctx.user,id);assertSession(ctx);
     if(!sameBackgroundSnapshot(latest,snapshot)||latest.background_submission.release_id!==releaseId)throw Error('这份冻结提交已变化，请重新打开草稿核对。');
     receipt=await api('/api/submit',{...request,cancel_only:true},ctx);
-    if(receipt?.ok!==true||receipt.client_id!==request.client_id)throw Error('尚未确认 Mac 作废了原提交编号。');
+    if(receipt?.ok!==true||receipt.client_id!==request.client_id)throw Error('尚未确认 云端 作废了原提交编号。');
     cancelled=receipt.cancelled===true&&!('already_submitted' in receipt)&&!('revoked' in receipt);
     if(!cancelled&&(receipt.already_submitted!==true||'cancelled' in receipt||typeof receipt.revoked!=='boolean'))throw Error('尚未确认原提交结果。');
    }
@@ -691,7 +704,7 @@ async function detail(id){
    ${cameraAction?`<button class="primary" id="projectcamera">${pending?'确认上次提交':r.completed_at?'继续现场补拍':'打开相机拍照上传'}</button>`:''}
    ${canPersonalNoPhoto?`<button type="button" id="personalnophoto">${personalRetry?'重试确认完成':'不拍照直接完成'}</button>`:''}${canNoAddition?`<button type="button" id="projectnoaddition">${retryNoAddition?'重试确认无添加':'登记无添加'}</button>`:''}${canCancelVisit?'<button type="button" id="projectcancelvisit">撤回参观点检</button>':''}${r.can_invite&&inspectionInvitesUI?'<button type="button" id="projectinvite">邀请其他人员</button>':''}
    </div>`:`<p class="small muted">${r.completed_at?'本项已完成。':r.day!==me.today?'只能拍摄并提交当天的任务。':'你可查看该项目进度；拍照提交由授权操作人员完成。'}</p>`}</section>
-  ${r.rule==='visit_once'?'<section class="stack"><h3>参观点检内容</h3><p class="small muted">逐项点击拍照；每项至少一张，最后统一提交。本机和 Mac 可能显示同一张草稿照片。</p><div id="visitcategorylist" role="region" aria-label="参观点检各项照片"></div></section>':''}
+  ${r.rule==='visit_once'?'<section class="stack"><h3>参观点检内容</h3><p class="small muted">逐项点击拍照；每项至少一张，最后统一提交。本机和 云端 可能显示同一张草稿照片。</p><div id="visitcategorylist" role="region" aria-label="参观点检各项照片"></div></section>':''}
   <h3 class="stack">提交记录</h3>${r.submissions.length?r.submissions.map(s=>`<div class="detail-event"><b>${esc(s.user)}</b> · ${stamp(s.at)} ${s.late?'<span class="badge amber">超时提交</span>':''}<br>${esc(s.note||'无备注')}${s.can_revoke?` <button type="button" data-revoke="${esc(s.id)}">撤销完成</button>`:''}</div>`).join(''):'<p class="muted">尚未提交</p>'}
   ${(r.revoked_submissions||[]).map(s=>`<div class="detail-event"><b>${esc(s.user)}</b> · ${stamp(s.at)} · 已撤销<br>${esc(s.note||'无备注')}<div class="photos">${(s.photos||[]).map(p=>`<img src="${esc(appURL('/api/photo?id='+encodeURIComponent(p.id)))}" alt="${esc(p.category)}（已撤销）" data-photo="${esc(p.id)}">`).join('')}</div></div>`).join('')}
   <div class="photos">${r.photos.map(p=>`<img src="${esc(appURL('/api/photo?id='+encodeURIComponent(p.id)))}" alt="${esc(p.category)}" data-photo="${esc(p.id)}">`).join('')}</div>
@@ -702,7 +715,7 @@ async function detail(id){
   const current=()=>shownSerial===dialogSerial&&$('#dialog')?.open&&me?.user_key===ctx.user&&authVersion===ctx.authVersion&&$('#visitcategorylist')===list;
   const draw=()=>{if(!current())return;list.innerHTML=requiredPhotoCategories(r).map((category,index)=>{
    const local=state.local===null?'本机状态不可确认':'本机草稿 '+state.local.filter(p=>p.category===category).length+' 张';
-   const remote=state.remoteStatus==='loading'?'Mac 草稿读取中':state.remoteStatus==='failed'?'Mac 草稿不可确认':state.remoteStatus==='not-owned'?'':'Mac 草稿 '+(state.remote||[]).filter(p=>p.category===category).length+' 张';
+   const remote=state.remoteStatus==='loading'?'云端 草稿读取中':state.remoteStatus==='failed'?'云端 草稿不可确认':state.remoteStatus==='not-owned'?'':'云端 草稿 '+(state.remote||[]).filter(p=>p.category===category).length+' 张';
    const submitted=(r.photos||[]).filter(p=>p.category===category).length;
    const stateText=[own?local:'',remote,submitted?'已提交 '+submitted+' 张':''].filter(Boolean).join(' · ');
    return `<div class="task"><b>${index+1}. ${esc(category)}</b><p class="small muted">${esc(stateText||'尚无提交照片')}</p>${r.can_submit&&!pending?`<button type="button" data-visit-category="${esc(category)}">拍摄此项</button>`:''}</div>`;
@@ -776,7 +789,7 @@ function renderVisitCameraOptions(ctx,photos,disabled){
  current.textContent='当前拍摄：'+select.value;
  panel.innerHTML=requiredPhotoCategories(ctx.task).map((category,index)=>{
   const items=photos.filter(p=>p.category===category),uploaded=items.filter(p=>p.id).length,waiting=items.length-uploaded;
-  const status=ctx.initializing?'读取草稿中':ctx.photoConflict?'选片待核对':items.length?'Mac '+uploaded+' 张'+(waiting?' · 本机待上传 '+waiting+' 张':''):'待拍';
+  const status=ctx.initializing?'读取草稿中':ctx.photoConflict?'选片待核对':items.length?'云端 '+uploaded+' 张'+(waiting?' · 本机待上传 '+waiting+' 张':''):'待拍';
   return `<button type="button" data-camera-category="${esc(category)}" aria-pressed="${String(select.value===category)}" ${disabled?'disabled':''}>${index+1}. ${esc(category)} · ${esc(status)}</button>`;
  }).join('');
  panel.querySelectorAll('[data-camera-category]').forEach(button=>button.onclick=()=>{
@@ -798,7 +811,7 @@ function cameraControls(ctx){
  $('#switchcamera').disabled=!!(locked||ctx.captureBusy||ctx.cameraStarting);
  $('#restartcamera').hidden=!ctx.cameraIssue||!!locked;
  $('#restartcamera').disabled=!!(locked||ctx.captureBusy||ctx.cameraStarting);
- $('#cameraerror').textContent=ctx.cameraIssue||'';
+ $('#cameraerror').textContent=ctx.cameraStarting?'正在开启相机，请在浏览器提示中允许相机权限…':ctx.cameraIssue||'';
  $('#submitphotos').disabled=!!(finalConflict||ctx.initializing||ctx.resolvingNote||ctx.resolvingPhotos||ctx.photoConflict||ctx.submitting||job?.busy||ctx.captureBusy||ctx.readOnly||ctx.noteConflict||!ctx.pending&&(requirementsUnavailable||!photos.length||photos.length>30||missing.length));
  $('#submitphotos').textContent=ctx.pending?(background&&!d.submission_photos?.length?'继续后台提交':'重试确认提交'):ctx.readOnly?'仅查看草稿':'提交并后台上传';
  $('#closecamera').textContent=background?'返回系统':'稍后再做';
@@ -806,20 +819,20 @@ function cameraControls(ctx){
  $('#resolvebackgroundconflict').hidden=!finalConflict||!!job?.busy||ctx.submitting;
  $$('[data-remove]').forEach(b=>b.disabled=!!(locked||ctx.captureBusy));
  $('#submissionstatus').hidden=!draftLocked(ctx);
- $('#submissionstatus').textContent=finalConflict?'Mac 上的草稿已变化。请点“核对冲突”，系统会先确认原提交结果，再决定能否解锁。':background?(job?.busy?'已锁定本次照片和备注。上传完会自动提交，可以返回系统继续操作。锁屏或关闭浏览器可能暂停，重新打开可从本机草稿继续。':job?.error||'上次后台提交尚未确认，原照片和备注仍保留，可继续核对。'):ctx.pending?'提交结果尚未确认。请点“重试确认提交”，确认前暂不能修改照片和备注。':ctx.readOnly?(ctx.completed?'本项任务已完成，本机尚未提交的照片和备注仍已保留。':'当前任务不能拍摄或提交，本机草稿仍已保留。'):'正在锁定本次照片和备注，请稍候。';
+ $('#submissionstatus').textContent=finalConflict?'云端 上的草稿已变化。请点“核对冲突”，系统会先确认原提交结果，再决定能否解锁。':background?(job?.busy?'已锁定本次照片和备注。上传完会自动提交，可以返回系统继续操作。锁屏或关闭浏览器可能暂停，重新打开可从本机草稿继续。':job?.error||'上次后台提交尚未确认，原照片和备注仍保留，可继续核对。'):ctx.pending?'提交结果尚未确认。请点“重试确认提交”，确认前暂不能修改照片和备注。':ctx.readOnly?(ctx.completed?'本项任务已完成，本机尚未提交的照片和备注仍已保留。':'当前任务不能拍摄或提交，本机草稿仍已保留。'):'正在锁定本次照片和备注，请稍候。';
  $('#draftstatus').classList.toggle('error',!!ctx.saveError);
- $('#draftstatus').textContent=`已拍 ${photos.length} 张 · 已上传 ${uploaded} 张${photos.length>uploaded?' · '+(photos.length-uploaded)+'张待上传':''} · ${ctx.initializing?'正在读取草稿':ctx.captureBusy?'正在保存照片到本机':ctx.busy?'正在同步到 Mac':ctx.noteConflict?'备注有更新，请选择保留哪份':ctx.saveError||ctx.saveState||'照片和备注已保存在本机草稿'}${requirementsUnavailable?' · 无法读取必拍项目，请刷新后重试。':missing.length?' · 还需拍摄：'+missing.join('、'):''}${photos.length>30?' · 一次最多30张，请移除多余照片':''}`;
+ $('#draftstatus').textContent=`已拍 ${photos.length} 张 · 已上传 ${uploaded} 张${photos.length>uploaded?' · '+(photos.length-uploaded)+'张待上传':''} · ${ctx.initializing?'正在读取草稿':ctx.captureBusy?'正在保存照片到本机':ctx.busy?'正在同步到 云端':ctx.noteConflict?'备注有更新，请选择保留哪份':ctx.saveError||ctx.saveState||'照片和备注已保存在本机草稿'}${requirementsUnavailable?' · 无法读取必拍项目，请刷新后重试。':missing.length?' · 还需拍摄：'+missing.join('、'):''}${photos.length>30?' · 一次最多30张，请移除多余照片':''}`;
  $('#camerastep').textContent=ctx.pending?'③ 确认提交结果':ctx.photoConflict?'② 先确认本次提交哪些照片':ctx.noteConflict?'② 确认备注后再提交':photos.length?'② 核对照片和备注 → ③ 提交并后台上传':'① 现场拍照 → ② 核对照片和备注 → ③ 提交并后台上传';
  const photoBanner=$('#photoconflict'),held=d.held_photos||[];photoBanner.hidden=!!ctx.pending||!(ctx.photoConflict||held.length);
- if(!photoBanner.hidden){const conflict=ctx.photoConflict,remote=conflict?.remote,versionReady=!!remote&&/^[a-f0-9]{64}$/i.test(remote.photo_version||''),choosing=!!(draftLocked(ctx)||ctx.initializing||ctx.resolvingPhotos||ctx.resolvingNote);photoBanner.innerHTML=conflict?`${versionReady?'<b>另一台设备调整了照片选片</b>':'<b>暂时无法确认Mac照片清单</b><p>请刷新页面后重新读取；若仍未恢复，请联系管理员更新服务。本机草稿均已保留。</p>'}<p>本机照片和备注均已保留，暂不自动上传或提交。Mac当前选中 ${remote?.photos?.length||0} 张，本机选中 ${photos.length} 张。请确认使用哪份选片；本机待上传照片不会被删除。</p>${ctx.resolvingPhotos?'<p>正在核对照片，请稍候。</p>':ctx.photoRestorePending?'<p>上次恢复结果尚未确认，请重试同一次恢复。</p>':''}<div class="task-empty-actions"><button type="button" id="usemacphotos">采用Mac当前选片</button><button type="button" id="restorelocalphotos">${ctx.photoRestorePending?'重试确认恢复':'保留Mac照片并找回本机旧选片'}</button><button type="button" id="reloadphotos">重新读取照片清单</button></div>`:`<p>本机保留 ${held.length} 张未选中的旧照片记录，未加入本次提交。</p><div class="task-empty-actions"><button type="button" id="reviewheldphotos">查看并找回旧选片</button></div>`;if(conflict){$('#usemacphotos').disabled=choosing||!versionReady||!!ctx.photoRestorePending;$('#restorelocalphotos').disabled=choosing||!versionReady;$('#reloadphotos').disabled=choosing;$('#usemacphotos').onclick=()=>ctx.choosePhotos(false);$('#restorelocalphotos').onclick=()=>ctx.choosePhotos(true);$('#reloadphotos').onclick=()=>ctx.reloadPhotos()}else{$('#reviewheldphotos').disabled=choosing;$('#reviewheldphotos').onclick=()=>ctx.reloadPhotos(true)}}
+ if(!photoBanner.hidden){const conflict=ctx.photoConflict,remote=conflict?.remote,versionReady=!!remote&&/^[a-f0-9]{64}$/i.test(remote.photo_version||''),choosing=!!(draftLocked(ctx)||ctx.initializing||ctx.resolvingPhotos||ctx.resolvingNote);photoBanner.innerHTML=conflict?`${versionReady?'<b>另一台设备调整了照片选片</b>':'<b>暂时无法确认云端照片清单</b><p>请刷新页面后重新读取；若仍未恢复，请联系管理员更新服务。本机草稿均已保留。</p>'}<p>本机照片和备注均已保留，暂不自动上传或提交。云端当前选中 ${remote?.photos?.length||0} 张，本机选中 ${photos.length} 张。请确认使用哪份选片；本机待上传照片不会被删除。</p>${ctx.resolvingPhotos?'<p>正在核对照片，请稍候。</p>':ctx.photoRestorePending?'<p>上次恢复结果尚未确认，请重试同一次恢复。</p>':''}<div class="task-empty-actions"><button type="button" id="usemacphotos">采用云端当前选片</button><button type="button" id="restorelocalphotos">${ctx.photoRestorePending?'重试确认恢复':'保留云端照片并找回本机旧选片'}</button><button type="button" id="reloadphotos">重新读取照片清单</button></div>`:`<p>本机保留 ${held.length} 张未选中的旧照片记录，未加入本次提交。</p><div class="task-empty-actions"><button type="button" id="reviewheldphotos">查看并找回旧选片</button></div>`;if(conflict){$('#usemacphotos').disabled=choosing||!versionReady||!!ctx.photoRestorePending;$('#restorelocalphotos').disabled=choosing||!versionReady;$('#reloadphotos').disabled=choosing;$('#usemacphotos').onclick=()=>ctx.choosePhotos(false);$('#restorelocalphotos').onclick=()=>ctx.choosePhotos(true);$('#reloadphotos').onclick=()=>ctx.reloadPhotos()}else{$('#reviewheldphotos').disabled=choosing;$('#reviewheldphotos').onclick=()=>ctx.reloadPhotos(true)}}
  const banner=$('#noteconflict');banner.hidden=!ctx.noteConflict;
- if(ctx.noteConflict){banner.innerHTML=`<b>另一部设备更新了备注</b><p>Mac 上的备注：${esc(ctx.noteConflict.note||'（空备注）')}</p><p class="small">照片均已保留。选择后才能保存备注和提交。</p><button type="button" id="keepnote">保留本机备注</button><button type="button" id="useremotenote">使用 Mac 备注</button>`;for(const [id,keep] of [['keepnote',true],['useremotenote',false]]){const button=$('#'+id);button.disabled=!!locked;button.onclick=()=>ctx.chooseNote(keep)}}
+ if(ctx.noteConflict){banner.innerHTML=`<b>另一部设备更新了备注</b><p>云端 上的备注：${esc(ctx.noteConflict.note||'（空备注）')}</p><p class="small">照片均已保留。选择后才能保存备注和提交。</p><button type="button" id="keepnote">保留本机备注</button><button type="button" id="useremotenote">使用 云端 备注</button>`;for(const [id,keep] of [['keepnote',true],['useremotenote',false]]){const button=$('#'+id);button.disabled=!!locked;button.onclick=()=>ctx.chooseNote(keep)}}
 }
 async function persistDraftSelection(ctx,d){
  const revision=d.note_revision||0,note=String(d.note||'').trim(),payload={instance:ctx.id,photos:selectedPhotoIDs(d.photos),note:d.note,expected_photo_version:ctx.expectedPhotoVersion};if(ctx.expectedNoteVersion)payload.expected_note_version=ctx.expectedNoteVersion;
- const result=await api('/api/draft-save',payload,ctx);assertSession(ctx);if(!/^[a-f0-9]{64}$/i.test(result.photo_version||''))throw Error('暂时无法确认Mac照片清单，请重新读取后重试');
+ const result=await api('/api/draft-save',payload,ctx);assertSession(ctx);if(!/^[a-f0-9]{64}$/i.test(result.photo_version||''))throw Error('暂时无法确认云端照片清单，请重新读取后重试');
  const saved=await DraftStore.mutate(ctx.user,ctx.id,x=>{x.note_base=note;if(result.note_version)x.note_version=result.note_version;if((x.note_revision||0)===revision&&String(x.note||'').trim()===note)x.note_dirty=false;else{x.note_dirty=true;ctx.resync=true}x.photo_version=result.photo_version;x.photo_base_ids=payload.photos;if(x.photos.length!==d.photos.length||x.photos.some((p,i)=>p.local_id!==d.photos[i]?.local_id||p.id!==d.photos[i]?.id))ctx.resync=true});assertSession(ctx);
- ctx.expectedNoteVersion=saved.note_version;ctx.expectedPhotoVersion=saved.photo_version;ctx.stateDraft=saved;ctx.saveError='';ctx.saveState='草稿已同步到 Mac';if(saved.submission_photos)ctx.restorePending(saved);if(draftContext===ctx){captures=saved.photos;renderCaptures()}return saved;
+ ctx.expectedNoteVersion=saved.note_version;ctx.expectedPhotoVersion=saved.photo_version;ctx.stateDraft=saved;ctx.saveError='';ctx.saveState='草稿已同步到 云端';if(saved.submission_photos)ctx.restorePending(saved);if(draftContext===ctx){captures=saved.photos;renderCaptures()}return saved;
 }
 function draftMatchesMac(ctx,d,remote){
  if(ctx.resolvingNote||!Array.isArray(d.removed)||d.removed.length||d.held_photos?.length||d.note_dirty!==false)return false;
@@ -899,7 +912,7 @@ async function readBackgroundDraft(job){
 }
 function frozenPhotoMatches(draft,remote){
  const plan=draft.background_submission,note=typeof remote?.note==='string'?remote.note.trim():null;
- if(!Array.isArray(remote?.photos)||!['photo_version','note_version'].every(key=>typeof remote[key]==='string'&&/^[a-f0-9]{64}$/i.test(remote[key])))throw Error('暂时无法核对 Mac 草稿版本，本机内容仍保留');
+ if(!Array.isArray(remote?.photos)||!['photo_version','note_version'].every(key=>typeof remote[key]==='string'&&/^[a-f0-9]{64}$/i.test(remote[key])))throw Error('暂时无法核对 云端 草稿版本，本机内容仍保留');
  if(remote.completed&&!remote.continuous)throw Error('项目已完成，本机未提交的照片和备注仍保留');
  if(note!==plan.baseNote&&note!==draft.submission_note.trim())throw Error('另一台设备修改了备注，本机冻结内容仍保留');
  const matches=plan.photos.map(photo=>{
@@ -916,7 +929,7 @@ function frozenPhotoMatches(draft,remote){
 async function finishBackgroundSubmission(job){
  const prior=draftSyncs.get(draftSyncKey(job));if(prior)await prior.catch(()=>{});
  let draft=await readBackgroundDraft(job);
- if(finalBackgroundConflict(draft))throw Error('Mac 已拒绝这次提交，请先核对冲突。');
+ if(finalBackgroundConflict(draft))throw Error('云端 已拒绝这次提交，请先核对冲突。');
  await saveBackgroundStatus(job,draft.submission_photos.length?'confirming':'uploading',true);
  if(!draft.submission_photos.length){
   const plan=draft.background_submission;
@@ -938,7 +951,7 @@ async function finishBackgroundSubmission(job){
     if(draft.submission_photos.length)break;
     remote=verifyCaptureReceipt(photo,local.local_id);
     matches=frozenPhotoMatches(draft,remote);
-    if(!photo.selected||matches[i]!==photo.id)throw Error('Mac 选片发生变化，本机原照片仍保留');
+    if(!photo.selected||matches[i]!==photo.id)throw Error('云端 选片发生变化，本机原照片仍保留');
     if(captureTicketUsable(photo.next_ticket)&&photo.next_ticket.token!==ticket.token)nextTicket=photo.next_ticket;
     break;
    }
@@ -956,7 +969,7 @@ async function finishBackgroundSubmission(job){
  assertBackground(job,draft);
  if(job.stage!=='confirming')await saveBackgroundStatus(job,'confirming');
  draft=await readBackgroundDraft(job);
- if(finalBackgroundConflict(draft))throw Error('Mac 已拒绝这次提交，请先核对冲突。');
+ if(finalBackgroundConflict(draft))throw Error('云端 已拒绝这次提交，请先核对冲突。');
  const approved=draft.background_submission.photos.map(photo=>draft.photos.find(local=>local.local_id===photo.key)?.id);
  if(!approved.length||approved.some(id=>!id)||JSON.stringify(approved)!==JSON.stringify(draft.submission_photos))throw Error('本机冻结的照片清单无法核对，原内容仍保留');
  if(draftContext?.id===job.id&&draftContext.stateDraft?.submission_id===job.requestId)draftContext.restorePending(draft);
@@ -1037,7 +1050,7 @@ async function syncDraft(ctx){
   let verified=await api('/api/draft?instance='+encodeURIComponent(ctx.id),undefined,ctx);
   d=await ctx.mergeRemote(verified);assertSession(ctx);
   if(draftContext!==ctx||ctx.pending||ctx.readOnly||d.submission_photos||ctx.noteConflict||ctx.photoConflict)return d;
-  if(d.photos.length>30)throw Error('Mac与本机合计超过30张，请先移除多余照片；本机待上传照片仍已保留');
+  if(d.photos.length>30)throw Error('云端与本机合计超过30张，请先移除多余照片；本机待上传照片仍已保留');
   if(d.photos.some(p=>!p.id)&&d.photo_base_ids?.some(id=>!selectedPhotoIDs(d.photos).includes(id))){d=await persistDraftSelection(ctx,d);if(ctx.pending||ctx.photoConflict||ctx.noteConflict)return d}
   for(const p of d.photos.filter(p=>!p.id)){
    if(draftContext!==ctx)return d;
@@ -1075,7 +1088,7 @@ async function syncDraft(ctx){
   }
   d=await DraftStore.get(ctx.user,ctx.id);assertSession(ctx);if(d.submission_photos){ctx.restorePending(d);return d}if(draftContext!==ctx||ctx.pending||ctx.readOnly||ctx.noteConflict||ctx.photoConflict||ctx.resolvingPhotos||ctx.photoRestorePending)return d;
   if(d.photos.some(p=>!p.id)){ctx.resync=true;continue}
-  if(draftMatchesMac(ctx,d,verified)){ctx.stateDraft=d;ctx.saveError='';ctx.saveState='草稿已同步到 Mac'}
+  if(draftMatchesMac(ctx,d,verified)){ctx.stateDraft=d;ctx.saveError='';ctx.saveState='草稿已同步到 云端'}
   else{d=await persistDraftSelection(ctx,d);if(d.submission_photos)return d}
   }while(ctx.resync);return d}
   catch(e){
@@ -1090,7 +1103,7 @@ async function syncDraft(ctx){
 async function openCamera(id,confirmOnly=false,initialCategory=null){
  const r=rows.find(r=>r.instance_id===id);if(!r||!me)return;
  const selectedCategory=photoCategories(r).includes(initialCategory)?initialCategory:null;
- showDialog(`<h2>${esc(r.name)}</h2><div class="camera-step"><p id="camerastep">① 现场拍照 → ② 核对照片和备注 → ③ 提交完成</p></div><p class="muted small">核对照片和备注后点“提交并后台上传”。上传完会自动提交，收到 Mac 确认后才算点检完成。</p><video id="video" autoplay playsinline muted></video><div id="cameraerror" class="error small" role="status"></div><div id="submissionstatus" class="banner small" role="status" hidden></div><div class="camera-controls"><label for="category">照片类别</label><select id="category" aria-label="照片类别">${photoCategories(r).map(name=>`<option value="${esc(name)}" ${name===selectedCategory?'selected':''}>${esc(name)}</option>`).join('')}</select><button id="shutter" class="primary" disabled>● 拍摄照片</button><button id="switchcamera" disabled>切换镜头</button><button type="button" id="restartcamera" hidden>重新开启相机</button></div>${r.rule==='visit_once'?'<p id="currentcategory" role="status" aria-live="polite"></p><details><summary>切换点检项目</summary><div id="visitcameraoptions" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:6px;max-height:38vh;overflow:auto"></div></details>':''}<div id="draftstatus" role="status" aria-live="polite">正在读取草稿…</div><div id="photoconflict" class="banner small" role="alert" hidden></div><div id="capturelist" class="capture-list"></div><label for="submitnote">备注（可选）</label><textarea id="submitnote" maxlength="1000"></textarea><div id="noteconflict" class="banner small" role="status" hidden></div><div class="camera-footer"><button id="closecamera" data-close>稍后再做</button><button id="retrydraft">重试上传</button><button id="cancelbackground" type="button" hidden>取消后台提交并保留草稿</button><button id="resolvebackgroundconflict" type="button" hidden>核对冲突</button><button id="submitphotos" class="primary" disabled>提交并后台上传</button></div>`,true);$('#dialog').className='wide camera-dialog';
+ showDialog(`<h2>${esc(r.name)}</h2><div class="camera-step"><p id="camerastep">① 现场拍照 → ② 核对照片和备注 → ③ 提交完成</p></div><p class="muted small">核对照片和备注后点“提交并后台上传”。上传完会自动提交，收到 云端 确认后才算点检完成。</p><video id="video" autoplay playsinline muted></video><div id="cameraerror" class="error small" role="status"></div><div id="submissionstatus" class="banner small" role="status" hidden></div><div class="camera-controls"><label for="category">照片类别</label><select id="category" aria-label="照片类别">${photoCategories(r).map(name=>`<option value="${esc(name)}" ${name===selectedCategory?'selected':''}>${esc(name)}</option>`).join('')}</select><button id="shutter" class="primary" disabled>● 拍摄照片</button><button id="switchcamera" disabled>切换镜头</button><button type="button" id="restartcamera" hidden>重新开启相机</button></div>${r.rule==='visit_once'?'<p id="currentcategory" role="status" aria-live="polite"></p><details><summary>切换点检项目</summary><div id="visitcameraoptions" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:6px;max-height:38vh;overflow:auto"></div></details>':''}<div id="draftstatus" role="status" aria-live="polite">正在读取草稿…</div><div id="photoconflict" class="banner small" role="alert" hidden></div><div id="capturelist" class="capture-list"></div><label for="submitnote">备注（可选）</label><textarea id="submitnote" maxlength="1000"></textarea><div id="noteconflict" class="banner small" role="status" hidden></div><div class="camera-footer"><button id="closecamera" data-close>稍后再做</button><button id="retrydraft">重试上传</button><button id="cancelbackground" type="button" hidden>取消后台提交并保留草稿</button><button id="resolvebackgroundconflict" type="button" hidden>核对冲突</button><button id="submitphotos" class="primary" disabled>提交并后台上传</button></div>`,true);$('#dialog').className='wide camera-dialog';
  const ctx={user:me.user_key,authVersion,id,task:r,mediaStreams:new Set(),localPreviews:new Map(),initializing:true,inputRevision:0};draftContext=ctx;
  if(selectedCategory)$('#category').value=selectedCategory;
  $('#category').onchange=()=>cameraControls(ctx);
@@ -1142,18 +1155,18 @@ async function openCamera(id,confirmOnly=false,initialCategory=null){
   assertSession(ctx);let d=await DraftStore.mutate(ctx.user,id,prepare);assertSession(ctx);ctx.pending=!!d.submission_photos;ctx.readOnly=!ctx.pending&&(confirmOnly||!r.can_submit);ctx.completed=!!r.completed_at;ctx.stateDraft=d;ctx.expectedNoteVersion=validVersion(d.note_version)?d.note_version:undefined;
   if(draftContext!==ctx)return;
   captures=d.photos;renderCaptures();
-  if(!ctx.pending)try{const previous=draftSyncs.get(draftSyncKey(ctx));if(previous)await previous.catch(()=>{});assertSession(ctx);if(draftContext!==ctx)return;d=await ctx.mergeRemote(await api('/api/draft?instance='+encodeURIComponent(id),undefined,ctx));assertSession(ctx)}catch(e){if(e.obsolete)throw e;ctx.saveError='未能连接 Mac，本机草稿仍已保留'}
+  if(!ctx.pending)try{const previous=draftSyncs.get(draftSyncKey(ctx));if(previous)await previous.catch(()=>{});assertSession(ctx);if(draftContext!==ctx)return;d=await ctx.mergeRemote(await api('/api/draft?instance='+encodeURIComponent(id),undefined,ctx));assertSession(ctx)}catch(e){if(e.obsolete)throw e;ctx.saveError='未能连接 云端，本机草稿仍已保留'}
   if(draftContext!==ctx)return;ctx.readOnly=!ctx.pending&&(confirmOnly||!r.can_submit||ctx.completed&&!r.continuous);captures=d.photos;$('#submitnote').value=ctx.pending?d.submission_note:d.note;ctx.initializing=false;renderCaptures();
   $('#submitnote').oninput=()=>{
    if(draftLocked(ctx)||ctx.resolvingNote)return;const note=$('#submitnote').value;ctx.inputRevision++;ctx.saveState='正在保存备注';cameraControls(ctx);
    DraftStore.mutate(ctx.user,id,x=>{prepare(x);if(!x.submission_photos){x.note=note;x.note_dirty=normalize(note)!==normalize(x.note_base);x.note_revision++}}).then(d=>{assertSession(ctx);if(d.submission_photos){ctx.restorePending(d);return}ctx.stateDraft=d;ctx.saveError='';ctx.saveState='备注已保存在本机，等待同步';clearTimeout(ctx.noteTimer);ctx.noteTimer=setTimeout(()=>syncDraft(ctx).catch(()=>{}),700);if(ctx.busy)ctx.resync=true;cameraControls(ctx)}).catch(e=>{if(!e.obsolete&&draftContext===ctx){ctx.saveError=e.message||'备注未能保存在本机，请重试';cameraControls(ctx);toast(ctx.saveError)}});
   };
-  $('#retrydraft').onclick=()=>{if(!draftLocked(ctx)&&!ctx.resolvingNote)return syncDraft(ctx).then(()=>{if(draftContext===ctx&&!draftLocked(ctx)&&!ctx.noteConflict&&!ctx.photoConflict)toast('草稿已同步到 Mac')}).catch(e=>{if(draftContext===ctx&&!e.obsolete)toast(e.message)})};
+  $('#retrydraft').onclick=()=>{if(!draftLocked(ctx)&&!ctx.resolvingNote)return syncDraft(ctx).then(()=>{if(draftContext===ctx&&!draftLocked(ctx)&&!ctx.noteConflict&&!ctx.photoConflict)toast('草稿已同步到 云端')}).catch(e=>{if(draftContext===ctx&&!e.obsolete)toast(e.message)})};
  }catch(e){ctx.initializing=false;ctx.readOnly=true;ctx.saveError=e.message;cameraControls(ctx);if(!e.obsolete)toast(e.message);return}
  let facing='environment';async function start(){
   if(draftContext!==ctx||draftLocked(ctx)||ctx.photoConflict||ctx.cameraStarting)return;stopCameraStreams(ctx);const version=ctx.cameraVersion;ctx.cameraStarting=true;cameraControls(ctx);let active,release;
   try{
-   assertSession(ctx);active=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1600},height:{ideal:1200}},audio:false});assertSession(ctx);if(draftContext!==ctx||!$('#dialog').open||ctx.cameraVersion!==version||draftLocked(ctx)){active.getTracks().forEach(t=>t.stop());return}
+   assertSession(ctx);active=await openInspectionCamera({video:{facingMode:{ideal:facing},width:{ideal:1600},height:{ideal:1200}},audio:false});assertSession(ctx);if(draftContext!==ctx||!$('#dialog').open||ctx.cameraVersion!==version||draftLocked(ctx)){active.getTracks().forEach(t=>t.stop());return}
    ctx.mediaStreams.add(active);ctx.activeCamera=active;stream=active;const video=$('#video');video.srcObject=active;
    const current=()=>draftContext===ctx&&ctx.cameraVersion===version&&ctx.activeCamera===active&&me?.user_key===ctx.user&&authVersion===ctx.authVersion&&$('#dialog').open&&!draftLocked(ctx)&&!ctx.photoConflict;
    const interrupted=()=>{if(current()){ctx.cameraStarting=false;cameraInterrupted(ctx)}},ready=()=>{if(current()&&cameraFrameReady(ctx)){ctx.cameraReady=true;ctx.cameraIssue='';cameraControls(ctx)}};
@@ -1163,7 +1176,7 @@ async function openCamera(id,confirmOnly=false,initialCategory=null){
    for(const name of ['playing','loadeddata','canplay'])listen(video,name,ready);
    await video.play();assertSession(ctx);if(current()){if(cameraFrameReady(ctx))ready();else interrupted()}
   }
-  catch(e){release?.();if(active){active.getTracks().forEach(t=>t.stop());ctx.mediaStreams.delete(active);if(ctx.activeCamera===active)ctx.activeCamera=null;if(stream===active)stream=null}if(draftContext===ctx&&ctx.cameraVersion===version){ctx.cameraReady=false;ctx.cameraIssue=e.obsolete?'账号已切换，请用原账号恢复草稿。':'未能开启相机，请检查相机权限后重新开启；已保存的照片和备注仍已保留，可继续提交。'}}
+  catch(e){release?.();if(active){active.getTracks().forEach(t=>t.stop());ctx.mediaStreams.delete(active);if(ctx.activeCamera===active)ctx.activeCamera=null;if(stream===active)stream=null}if(draftContext===ctx&&ctx.cameraVersion===version){ctx.cameraReady=false;ctx.cameraIssue=e.obsolete?'账号已切换，请用原账号恢复草稿。':e.message?.includes('相机等待超时')?e.message:e.name==='NotAllowedError'?'相机权限未开启，请在浏览器网站设置中允许后重试；草稿已保留。':e.name==='NotFoundError'?'未找到可用相机，请换用带相机的设备；草稿已保留。':'未能开启相机，请检查相机权限后重新开启；已保存的照片和备注仍已保留，可继续提交。'}}
   finally{if(draftContext===ctx&&ctx.cameraVersion===version){ctx.cameraStarting=false;cameraControls(ctx)}}
  }
  $('#switchcamera').onclick=async()=>{if(draftLocked(ctx)||ctx.cameraStarting||ctx.captureBusy)return;facing=facing==='environment'?'user':'environment';await start()};
@@ -1280,7 +1293,7 @@ function renderCaptures(){
  const visibleIDs=new Set(captures.map(p=>p.local_id));
  const content=captures.map((p,i)=>{
   const src=cameraPreviewSrc(ctx,p);
-  return `<figure>${src?`<img src="${esc(src)}" alt="${esc(p.category)}">`:''}<figcaption>${esc(p.category)} · ${p.id?'已上传到 Mac':'本机草稿待上传'}</figcaption><button data-remove="${i}" aria-label="移除第${i+1}张${esc(p.category)}照片，不提交">移除，不提交</button></figure>`;
+  return `<figure>${src?`<img src="${esc(src)}" alt="${esc(p.category)}">`:''}<figcaption>${esc(p.category)} · ${p.id?'已上传到 云端':'本机草稿待上传'}</figcaption><button data-remove="${i}" aria-label="移除第${i+1}张${esc(p.category)}照片，不提交">移除，不提交</button></figure>`;
  }).join('');
  list.innerHTML=content;
  for(const id of ctx.localPreviews?.keys()||[])if(!visibleIDs.has(id))forgetCameraPreview(ctx,id);
