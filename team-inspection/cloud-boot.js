@@ -1,6 +1,6 @@
 'use strict';
 // Shared auth and request logic for the worker and the online fallback.
-function createInspectionTransport(root,nativeFetch){
+function createInspectionTransport(root,nativeFetch,origin=location.origin){
  const backend='https://team-inspection-357327-11-1458711699.sh.run.tcloudbase.com';let database;
  function open(){return database||(database=new Promise((resolve,reject)=>{
   if(typeof indexedDB==='undefined'){reject(Error('浏览器无法保存登录和草稿，请换用普通浏览模式'));return}
@@ -15,7 +15,7 @@ function createInspectionTransport(root,nativeFetch){
   r.onsuccess=()=>result=r.result;t.oncomplete=()=>{clearTimeout(timer);resolve(result)};t.onerror=t.onabort=()=>{clearTimeout(timer);reject(t.error||Error('登录记录操作未完成'))};
  })}
  const nameFor=u=>u.pathname.startsWith(root+'/demo/api/')?'demo':u.pathname.startsWith(root+'/api/')?'formal':null;
- const matches=u=>u.origin===location.origin&&!!nameFor(u);
+ const matches=u=>u.origin===origin&&!!nameFor(u);
  function reply(status,error){return new Response(JSON.stringify({error}),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}})}
  const delay=()=>new Promise(resolve=>setTimeout(resolve,800));
  async function request(input){const u=new URL(input.url),name=nameFor(u),route=u.pathname.slice(root.length)+u.search;
@@ -44,14 +44,14 @@ function createInspectionTransport(root,nativeFetch){
 'use strict';
 function installInspectionPageTransport(root){
  if(window.__inspectionPageTransport)return;
- const nativeFetch=window.fetch.bind(window),transport=createInspectionTransport(root.pathname.replace(/\/$/,''),nativeFetch);
- window.fetch=(input,options)=>{const url=new URL(typeof input==='string'||input instanceof URL?input:input.url,location.href);return transport.matches(url)?transport.request(new Request(url,input instanceof Request?input:options)):nativeFetch(input,options)};
+ const nativeFetch=window.fetch.bind(window),transport=createInspectionTransport(root.pathname.replace(/\/$/,''),nativeFetch,root.origin);
+ window.fetch=(input,options)=>{const url=new URL(typeof input==='string'||input instanceof URL?input:input.url,root);return transport.matches(url)?transport.request(new Request(url,input instanceof Request?input:options)):nativeFetch(input,options)};
  window.__inspectionPageTransport=true;
  const images=new Map();
  function scan(){
   for(const [img,state] of images)if(!img.isConnected){state.controller.abort();if(state.blob)URL.revokeObjectURL(state.blob);images.delete(img)}
   document.querySelectorAll('img[src]').forEach(img=>{
-   const url=new URL(img.getAttribute('src'),location.href);if(!transport.matches(url))return;
+   const url=new URL(img.getAttribute('src'),root);if(!transport.matches(url))return;
    const old=images.get(img);if(old&&old.source===url.href)return;
    if(old){old.controller.abort();if(old.blob)URL.revokeObjectURL(old.blob)}
    const state={source:url.href,controller:new AbortController()};images.set(img,state);

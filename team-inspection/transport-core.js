@@ -1,6 +1,6 @@
 'use strict';
 // Shared auth and request logic for the worker and the online fallback.
-function createInspectionTransport(root,nativeFetch){
+function createInspectionTransport(root,nativeFetch,origin=location.origin){
  const backend='https://team-inspection-357327-11-1458711699.sh.run.tcloudbase.com';let database;
  function open(){return database||(database=new Promise((resolve,reject)=>{
   if(typeof indexedDB==='undefined'){reject(Error('浏览器无法保存登录和草稿，请换用普通浏览模式'));return}
@@ -15,7 +15,7 @@ function createInspectionTransport(root,nativeFetch){
   r.onsuccess=()=>result=r.result;t.oncomplete=()=>{clearTimeout(timer);resolve(result)};t.onerror=t.onabort=()=>{clearTimeout(timer);reject(t.error||Error('登录记录操作未完成'))};
  })}
  const nameFor=u=>u.pathname.startsWith(root+'/demo/api/')?'demo':u.pathname.startsWith(root+'/api/')?'formal':null;
- const matches=u=>u.origin===location.origin&&!!nameFor(u);
+ const matches=u=>u.origin===origin&&!!nameFor(u);
  function reply(status,error){return new Response(JSON.stringify({error}),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}})}
  const delay=()=>new Promise(resolve=>setTimeout(resolve,800));
  async function request(input){const u=new URL(input.url),name=nameFor(u),route=u.pathname.slice(root.length)+u.search;
