@@ -9,6 +9,17 @@ self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',event=>{
  const u=new URL(event.request.url);
  if(u.origin!==self.location.origin)return;
+ const CACHE='inspection-public-shell-v1:'+ROOT;
+ const shell=[ROOT+'/',ROOT+'/demo/'].includes(u.pathname);
+ const staticAsset=u.pathname.startsWith(ROOT+'/assets/')&&(/\/(runtime\.[a-f0-9]+\.js|original-[a-f0-9]+\.(png|jpg))$/.test(u.pathname)||u.pathname.endsWith('/style.css')&&u.searchParams.has('v'))||new RegExp('^'+ROOT+'/cloud-boot\\.[a-f0-9]+\\.js$').test(u.pathname);
+ if(event.request.method==='GET'&&(shell||staticAsset)){
+  event.respondWith((async()=>{
+   const cache=await caches.open(CACHE),key=shell?new URL(u.pathname,u.origin).href:event.request,hit=await cache.match(key);
+   const update=async()=>{const r=await fetch(event.request);if(r.ok)await cache.put(key,r.clone());return r};
+   if(hit){if(shell)event.waitUntil(update().catch(()=>{}));return hit}
+   return update();
+  })());return;
+ }
  const formal=ROOT+'/api/',demo=ROOT+'/demo/api/';
  const name=u.pathname.startsWith(demo)?'demo':u.pathname.startsWith(formal)?'formal':null;
  if(!name)return;

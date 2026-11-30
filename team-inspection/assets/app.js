@@ -92,11 +92,16 @@ function syncToolExpiry(){
  }else toolExpiryUI.unmount();
 }
 async function loginPage(){
+ const initial=document.body.dataset.initialLogin==='true'?{username:$('#username')?.value||'',password:$('#password')?.value||'',queued:document.body.dataset.loginQueued==='true',focus:document.activeElement?.id}:null;
+ delete document.body.dataset.initialLogin;delete document.body.dataset.loginQueued;
+
  taskLoadFailure=null;connectionNotice('');
  authVersion++;resetBackgroundStatus();dailyConfirmationUI?.reset();requestSerial++;bootstrapSerial++;toolExpiryUI?.reset();closeDialog();$('#dialog').innerHTML='';$('#dialog').oncancel=null;me=null;csrf='';rows=[];localDrafts=[];lastLoadedView='';
  $('#root').innerHTML=`<div class="login">${demoBanner()}<div class="brand"><span class="brand-logo" role="img" aria-label="生产准备组班组标识"></span><span>班组点检</span></div><section class="panel"><h1>${DEMO_MODE?'登录演示系统':'登录你的点检账号'}</h1><p class="muted login-lead">${DEMO_MODE?'使用演示账号体验完整点检与管理流程。':'输入本人工号，查看点检安排和记录。'}</p><form id="login"><label for="username">工号</label><input id="username" name="username" type="text" inputmode="numeric" pattern="[0-9]+" maxlength="32" required autocomplete="${DEMO_MODE?'off':'username'}"${DEMO_MODE?' value="900001"':''} placeholder="${DEMO_MODE?'演示工号900001':'请输入工号'}"><label for="password">密码</label><div class="password-field"><input id="password" name="password" type="password" required autocomplete="${DEMO_MODE?'off':'current-password'}"><button type="button" id="togglepassword" aria-controls="password" aria-pressed="false">显示</button></div><div id="loginerror" class="error small stack" role="alert"></div><button class="primary" id="loginbutton">登录</button></form><p class="small muted login-footnote">${DEMO_MODE?'演示主账号：900001，密码：123456。只操作独立演示数据。':'初始密码：123456。照片和提交记录显示本人姓名，登录后可在“改密码”设置自己的密码。'}</p></section></div>`;
  $('#togglepassword').onclick=()=>{const password=$('#password'),button=$('#togglepassword'),show=password.type==='password';password.type=show?'text':'password';button.textContent=show?'隐藏':'显示';button.setAttribute('aria-pressed',String(show))};
  $('#login').onsubmit=async e=>{e.preventDefault();const button=$('#loginbutton');if(button.disabled)return;button.disabled=true;button.textContent='正在登录…';$('#loginerror').textContent='';try{await api('/api/login',{employee_no:$('#username').value.trim(),password:$('#password').value});await bootstrap()}catch(error){if(!error.obsolete&&$('#loginerror'))$('#loginerror').textContent=error.message}finally{button.disabled=false;button.textContent='登录'}};
+ if(initial){$('#username').value=initial.username;$('#password').value=initial.password;if(initial.focus==='username'||initial.focus==='password')document.getElementById(initial.focus)?.focus();if(initial.queued)queueMicrotask(()=>$('#login')?.requestSubmit())}
+
 }
 async function bootstrap(){
  const serial=++bootstrapSerial;
