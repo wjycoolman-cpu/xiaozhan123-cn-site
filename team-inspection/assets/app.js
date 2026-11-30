@@ -93,7 +93,7 @@ function syncToolExpiry(){
 }
 async function loginPage(){
  try{localStorage.removeItem('inspection-active:'+(document.body.dataset.webBase||APP_BASE))}catch{}
- const initial=document.body.dataset.initialLogin==='true'?{username:$('#username')?.value||'',password:$('#password')?.value||'',queued:document.body.dataset.loginQueued==='true',focus:document.activeElement?.id}:null;
+ const initial=document.body.dataset.initialLogin==='true'&&$('#login')?{username:$('#username')?.value||'',password:$('#password')?.value||'',queued:document.body.dataset.loginQueued==='true',focus:document.activeElement?.id}:null;
  delete document.body.dataset.initialLogin;delete document.body.dataset.loginQueued;
 
  taskLoadFailure=null;connectionNotice('');
@@ -106,7 +106,7 @@ async function loginPage(){
 }
 async function bootstrap(){
  const serial=++bootstrapSerial;
- try{const user=await api('/api/me');if(serial!==bootstrapSerial)return;try{localStorage.setItem('inspection-active:'+(document.body.dataset.webBase||APP_BASE),'1')}catch{}authVersion++;resetBackgroundStatus();taskLoadFailure=null;toolExpiryUI?.reset();me=user;csrf=user.csrf;day=user.today;page=user.admin||user.observer?'overview':'tasks';filter='pending';search='';localDrafts=[];lastLoadedView='';shell();if(user.force_change)return changePassword(true);await load()}
+ try{const user=await api('/api/me');if(serial!==bootstrapSerial)return;delete document.body.dataset.initialLogin;delete document.body.dataset.loginQueued;try{localStorage.setItem('inspection-active:'+(document.body.dataset.webBase||APP_BASE),'1')}catch{}authVersion++;resetBackgroundStatus();taskLoadFailure=null;toolExpiryUI?.reset();me=user;csrf=user.csrf;day=user.today;page=user.admin||user.observer?'overview':'tasks';filter='pending';search='';localDrafts=[];lastLoadedView='';shell();if(user.force_change)return changePassword(true);await load()}
  catch(error){if(error.obsolete||serial!==bootstrapSerial)return;if(error.status===401)return;if(me){connectionNotice(error.message);return}
   $('#root').innerHTML=`<div class="login">${demoBanner()}<div class="brand"><span class="brand-logo" role="img" aria-label="生产准备组班组标识"></span><span>班组点检</span></div><section class="panel"><h1>暂时连接不上系统</h1><p class="muted">请检查手机网络，并确认点检电脑已开机、登录且联网。已经保存的草稿仍会保留。</p><p class="error" role="status">${esc(error.message)}</p><button id="reconnect" class="primary">重新连接</button></section></div>`;
   $('#reconnect').onclick=()=>bootstrap();
