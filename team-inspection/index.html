@@ -875,7 +875,7 @@ dialog > .demo-banner { margin-bottom: 18px; }
 /* 顶部航空发动机图片 */
 @media screen { .main { --engine-image: url("./assets/original-5ebd3971058b0cc7.jpg"); } }
 </style>
-  <link rel="preload" as="script" href="./assets/runtime.7f74d0254077d2b4.js">
+  <link rel="preload" as="script" href="./assets/runtime.874f8a711581e5a0.js">
   <link rel="preconnect" href="https://team-inspection-357327-11-1458711699.sh.run.tcloudbase.com" crossorigin>
 </head>
 <body data-initial-login="true" data-web-base="/team-inspection">
@@ -885,7 +885,8 @@ dialog > .demo-banner { margin-bottom: 18px; }
   <script>
 document.addEventListener('submit',event=>{if(document.body.dataset.initialLogin!=='true'||event.target.id!=='login')return;event.preventDefault();document.body.dataset.loginQueued='true';const b=document.getElementById('loginbutton');b.disabled=true;b.textContent='正在连接…';if(window.__inspectionRetry)window.__inspectionRetry()},true);
 document.getElementById('togglepassword').onclick=()=>{const p=document.getElementById('password'),b=document.getElementById('togglepassword');p.type=p.type==='password'?'text':'password';b.textContent=p.type==='password'?'显示':'隐藏'};
+try{if(localStorage.getItem('inspection-active:'+document.body.dataset.webBase)==='1'){document.getElementById('login').hidden=true;document.querySelector('.login h1').textContent='正在读取点检…';document.querySelector('.login-lead').textContent='';document.querySelector('.login-footnote').hidden=true}}catch{}
 </script>
-  <script async data-runtime="runtime.7f74d0254077d2b4.js" src="./cloud-boot.6cca78eb079d9602.js"></script>
+  <script async data-runtime="runtime.874f8a711581e5a0.js" src="./cloud-boot.6cca78eb079d9602.js"></script>
 </body>
 </html>
