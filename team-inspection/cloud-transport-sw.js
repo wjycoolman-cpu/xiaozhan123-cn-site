@@ -4,6 +4,18 @@ const ROOT=new URL(self.registration.scope).pathname.replace(/\/$/,'');
 const transport=createInspectionTransport(ROOT,fetch.bind(self));
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+// The first navigation happens before this worker owns the page. Warm only
+// public HTML from the browser HTTP cache, without delaying activation or APIs.
+self.addEventListener('message',event=>{
+ const path=event.data?.type==='warm-public-shell'?event.data.path:null;
+ if(![ROOT+'/',ROOT+'/demo/'].includes(path))return;
+ event.waitUntil((async()=>{
+  const cache=await caches.open('inspection-public-shell-v1:'+ROOT),url=new URL(path,self.location.origin).href;
+  if(await cache.match(url))return;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+  try{const response=await fetch(url,{cache:'force-cache',credentials:'omit',signal:controller.signal});if(response.ok&&response.headers.get('Content-Type')?.includes('text/html'))await cache.put(url,response)}catch{}finally{clearTimeout(timer)}
+ })());
+});
 self.addEventListener('fetch',event=>{
  const u=new URL(event.request.url);if(u.origin!==self.location.origin)return;
  if(transport.matches(u)){event.respondWith(transport.request(event.request));return}

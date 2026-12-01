@@ -111,6 +111,7 @@ function installInspectionPageTransport(root){
   const expectedWorker=new URL('cloud-transport-sw.js',root).href;
   if(navigator.serviceWorker?.controller?.scriptURL!==expectedWorker)installInspectionPageTransport(root);
   try{navigator.serviceWorker?.register(new URL('cloud-transport-sw.js',root),{scope:root.pathname,updateViaCache:'none'}).catch(()=>{})}catch{}
+  navigator.serviceWorker?.ready.then(reg=>reg.active?.postMessage({type:'warm-public-shell',path:root.pathname+(document.body.dataset.demo==='true'?'demo/':'')})).catch(()=>{});
   const inline=document.getElementById('inspection-runtime');
   if(inline){const script=document.createElement('script');script.textContent=inline.textContent;document.body.appendChild(script);inline.remove()}
   else await new Promise((resolve,reject)=>{const s=document.createElement('script'),timer=setTimeout(()=>{s.remove();reject(Error('页面加载超时，请点击重试'))},20000);s.src=new URL('assets/'+runtime,root);s.onload=()=>{clearTimeout(timer);resolve()};s.onerror=()=>{clearTimeout(timer);s.remove();reject(Error('页面加载失败，请点击重试'))};document.body.appendChild(s)});
