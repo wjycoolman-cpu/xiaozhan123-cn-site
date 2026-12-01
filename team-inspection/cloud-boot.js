@@ -47,19 +47,35 @@ function installInspectionPageTransport(root){
  const nativeFetch=window.fetch.bind(window),transport=createInspectionTransport(root.pathname.replace(/\/$/,''),nativeFetch,root.origin);
  window.fetch=(input,options)=>{const url=new URL(typeof input==='string'||input instanceof URL?input:input.url,root);return transport.matches(url)?transport.request(new Request(url,input instanceof Request?input:options)):nativeFetch(input,options)};
  window.__inspectionPageTransport=true;
- const images=new Map();
+ const images=new Map(),queue=[];let activeImages=0;
+ function pump(){
+  while(activeImages<3&&queue.length){
+   const [img,state]=queue.shift();
+   if(!img.isConnected||images.get(img)!==state||state.controller.signal.aborted)continue;
+   activeImages++;
+   window.fetch(state.source,{signal:state.controller.signal}).then(r=>{if(!r.ok)throw Error('照片读取失败');return r.blob()}).then(blob=>{if(!img.isConnected||images.get(img)!==state)return;state.blob=URL.createObjectURL(blob);img.src=state.blob}).catch(()=>{if(img.isConnected&&images.get(img)===state&&!state.controller.signal.aborted)img.alt=(img.alt||'照片')+'（读取失败，重新打开可重试）'}).finally(()=>{activeImages--;pump()});
+  }
+ }
+ const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+  for(const entry of entries)if(entry.isIntersecting){observer.unobserve(entry.target);const state=images.get(entry.target);if(state&&!state.queued){state.queued=true;queue.push([entry.target,state])}}
+  pump();
+ },{rootMargin:'200px'}):null;
  function scan(){
-  for(const [img,state] of images)if(!img.isConnected){state.controller.abort();if(state.blob)URL.revokeObjectURL(state.blob);images.delete(img)}
+  for(const [img,state] of images)if(!img.isConnected){observer?.unobserve(img);state.controller.abort();if(state.blob)URL.revokeObjectURL(state.blob);images.delete(img)}
   document.querySelectorAll('img[src]').forEach(img=>{
    const url=new URL(img.getAttribute('src'),root);if(!transport.matches(url))return;
-   const old=images.get(img);if(old&&old.source===url.href)return;
-   if(old){old.controller.abort();if(old.blob)URL.revokeObjectURL(old.blob)}
+   const old=images.get(img);if(old&&old.source===url.href){
+    if(img.loading!=='lazy'&&!old.queued){observer?.unobserve(img);old.queued=true;queue.push([img,old])}
+    return;
+   }
+   if(old){observer?.unobserve(img);old.controller.abort();if(old.blob)URL.revokeObjectURL(old.blob)}
    const state={source:url.href,controller:new AbortController()};images.set(img,state);
-   window.fetch(url,{signal:state.controller.signal}).then(r=>{if(!r.ok)throw Error('照片读取失败');return r.blob()}).then(blob=>{if(!img.isConnected||images.get(img)!==state)return;state.blob=URL.createObjectURL(blob);img.src=state.blob}).catch(()=>{if(img.isConnected)img.alt=(img.alt||'照片')+'（读取失败，重新打开可重试）'});
+   if(img.loading==='lazy'&&observer)observer.observe(img);else{state.queued=true;queue.push([img,state])}
   });
+  pump();
  }
- new MutationObserver(scan).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
- window.addEventListener('pagehide',event=>{if(event.persisted)return;for(const state of images.values()){state.controller.abort();if(state.blob)URL.revokeObjectURL(state.blob)}images.clear()});scan();
+ new MutationObserver(scan).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['src','loading']});
+ window.addEventListener('pagehide',event=>{if(event.persisted)return;observer?.disconnect();queue.length=0;for(const state of images.values()){state.controller.abort();if(state.blob)URL.revokeObjectURL(state.blob)}images.clear()});scan();
 }
 
 ;

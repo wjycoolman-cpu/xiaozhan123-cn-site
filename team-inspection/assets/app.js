@@ -170,7 +170,14 @@ function go(p){
  dialogSerial++;page=p;filter=p==='tasks'||p==='overview'?'pending':'all';search='';return load();
 }
 function isEditing(){const active=document.activeElement;if(!/^(INPUT|TEXTAREA|SELECT)$/.test(active?.tagName||'')&&!active?.isContentEditable)return false;return !!active.closest?.('#dialog')||['settings','people'].includes(page)||performance.now()-lastProgressInput<2000}
-async function load(silent=false){
+let currentLoad=null;
+function load(silent=false){
+ const key=authVersion+':'+(me?.user_key||'')+':'+page+':'+day;
+ if(currentLoad?.key===key&&currentLoad.serial===requestSerial)return currentLoad.promise;
+ const promise=loadView(silent),flight={key,serial:requestSerial,promise};currentLoad=flight;
+ const clear=()=>{if(currentLoad===flight)currentLoad=null};promise.then(clear,clear);return promise;
+}
+async function loadView(silent=false){
  if(!me||me.force_change||silent&&isEditing())return false;
  syncToolExpiry();
  if(['tasks','overview'].includes(page))dailyConfirmationUI?.refresh();else dailyConfirmationUI?.reset();
@@ -1401,7 +1408,23 @@ function renderReport(){if(renderReport.loadedDay!==day){reportFilter='all';repo
   finally{archive?.cancel();renderReport.exportBusy=false;b.disabled=false;b.textContent='下载全部汇总图片 ZIP';const current=$('#jpgexport');if(current)current.disabled=false}
  };
  $('#svgexport').onclick=()=>{const exportDay=day,a=document.createElement('a');a.href=appURL('/api/report.svg?date='+encodeURIComponent(exportDay));a.download=downloadName('点检汇总-'+exportDay+'.svg');document.body.append(a);a.click();a.remove();toast('汇总图片包含当日清单和全部照片')};
- $('#printreport').onclick=()=>window.print();
+ $('#printreport').onclick=async()=>{
+  const button=$('#printreport'),generation=authVersion,exportDay=day;
+  if(button.disabled)return;button.disabled=true;renderReport.printBusy=true;
+  const images=[...document.querySelectorAll('.print-only img')],started=performance.now();
+  try{
+   images.forEach(image=>{image.loading='eager'});
+   while(true){
+    if(generation!==authVersion||day!==exportDay||!button.isConnected)return;
+    const ready=images.filter(image=>image.complete&&image.naturalWidth>0).length;
+    if(ready===images.length)break;
+    button.textContent='准备打印照片 '+ready+'/'+images.length;
+    if(performance.now()-started>45000)throw Error('部分照片暂未加载完成，请网络恢复后重试打印');
+    await new Promise(resolve=>setTimeout(resolve,150));
+   }
+   window.print();
+  }catch(error){toast(error.message)}finally{renderReport.printBusy=false;button.disabled=false;button.textContent='打印 / 保存 PDF'}
+ };
  $('#csvexport').onclick=exportCSV;
 }
 async function exportDailyReport(exportDay){
@@ -1423,7 +1446,7 @@ function editTask(t,users){
 async function autoRefresh(){
  if(!me||me.force_change||document.hidden||!['tasks','overview','report'].includes(page))return;
  if(lastProgressRead&&performance.now()-lastProgressRead>90000){markProgressStale();syncStatus('上次更新 '+lastLoadedAt+' · 待同步')}
- if($('#dialog').open||refreshBusy||isEditing()||renderReport.exportBusy)return;
+ if($('#dialog').open||refreshBusy||isEditing()||renderReport.exportBusy||renderReport.printBusy)return;
  refreshBusy=true;
  try{const loaded=await load(true);if(!loaded)return;if(!DEMO_MODE&&'Notification' in window&&Notification.permission==='granted'){
   for(const row of rows.filter(r=>r.status==='已超时')){const key=appStorageKey('notified:'+me.user_key+':'+row.instance_id+':'+row.due);if(!sessionStorage.getItem(key)){new Notification('点检超时未完成',{body:`${row.area} · ${row.name}\n待执行人员：${row.workers.join('、')}`});sessionStorage.setItem(key,'1')}}

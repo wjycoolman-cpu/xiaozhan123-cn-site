@@ -762,7 +762,7 @@ dialog > .demo-banner { margin-bottom: 18px; }
 }
 
 /* 用户提供的班组标识截图，以背景定位只显示标识区域。 */
-.brand-logo { background-image: url("./original-0540362f44daea11.png"); background-repeat: no-repeat; background-size: 224% 215%; background-position: 52% 38.6%; }
+.brand-logo { background-image: url("./original-8b350fcc175c264d.webp"); background-repeat: no-repeat; background-size: 224% 215%; background-position: 52% 38.6%; }
 
 /* 保留标识原稿细节，并给姓名和账号操作独立空间。 */
 .sidebar .brand-logo { width: 79px; height: 62px; }
