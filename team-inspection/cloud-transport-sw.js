@@ -14,7 +14,7 @@ self.addEventListener('fetch',event=>{
   const cache=await caches.open(CACHE),key=shell?new URL(u.pathname,u.origin).href:event.request,hit=await cache.match(key);
   const update=async()=>{const r=await fetch(event.request);if(r.ok)await cache.put(key,r.clone());return r};
   if(shell&&hit){
-   const network=update().catch(()=>hit.clone());event.waitUntil(network.then(()=>{},()=>{}));
+   const network=update().then(response=>response.ok?response:hit.clone()).catch(()=>hit.clone());event.waitUntil(network.then(()=>{},()=>{}));
    return Promise.race([network,new Promise(resolve=>setTimeout(()=>resolve(hit.clone()),1500))]);
   }
   if(hit)return hit;return update();
