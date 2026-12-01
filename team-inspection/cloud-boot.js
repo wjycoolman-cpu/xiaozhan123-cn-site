@@ -48,6 +48,12 @@ function installInspectionPageTransport(root){
  window.fetch=(input,options)=>{const url=new URL(typeof input==='string'||input instanceof URL?input:input.url,root);return transport.matches(url)?transport.request(new Request(url,input instanceof Request?input:options)):nativeFetch(input,options)};
  window.__inspectionPageTransport=true;
  const images=new Map(),queue=[];let activeImages=0;
+ const workerOwnsImages=()=>navigator.serviceWorker?.controller?.scriptURL===new URL('cloud-transport-sw.js',root).href;
+ function handImagesToWorker(){
+  if(!workerOwnsImages())return;
+  queue.length=0;
+  for(const [img,state] of images)if(!state.blob){observer?.unobserve(img);state.controller.abort();images.delete(img);if(img.isConnected)img.src=state.source}
+ }
  function pump(){
   while(activeImages<3&&queue.length){
    const [img,state]=queue.shift();
@@ -62,6 +68,7 @@ function installInspectionPageTransport(root){
  },{rootMargin:'200px'}):null;
  function scan(){
   for(const [img,state] of images)if(!img.isConnected){observer?.unobserve(img);state.controller.abort();if(state.blob)URL.revokeObjectURL(state.blob);images.delete(img)}
+  if(workerOwnsImages()){handImagesToWorker();return}
   document.querySelectorAll('img[src]').forEach(img=>{
    const url=new URL(img.getAttribute('src'),root);if(!transport.matches(url))return;
    const old=images.get(img);if(old&&old.source===url.href){
@@ -75,6 +82,7 @@ function installInspectionPageTransport(root){
   pump();
  }
  new MutationObserver(scan).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['src','loading']});
+ navigator.serviceWorker?.addEventListener('controllerchange',handImagesToWorker);
  window.addEventListener('pagehide',event=>{if(event.persisted)return;observer?.disconnect();queue.length=0;for(const state of images.values()){state.controller.abort();if(state.blob)URL.revokeObjectURL(state.blob)}images.clear()});scan();
 }
 
