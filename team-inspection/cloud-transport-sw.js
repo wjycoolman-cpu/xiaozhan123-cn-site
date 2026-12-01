@@ -13,6 +13,10 @@ self.addEventListener('fetch',event=>{
  event.respondWith((async()=>{
   const cache=await caches.open(CACHE),key=shell?new URL(u.pathname,u.origin).href:event.request,hit=await cache.match(key);
   const update=async()=>{const r=await fetch(event.request);if(r.ok)await cache.put(key,r.clone());return r};
-  if(hit){if(shell)event.waitUntil(update().catch(()=>{}));return hit}return update();
+  if(shell&&hit){
+   const network=update().catch(()=>hit.clone());event.waitUntil(network.then(()=>{},()=>{}));
+   return Promise.race([network,new Promise(resolve=>setTimeout(()=>resolve(hit.clone()),1500))]);
+  }
+  if(hit)return hit;return update();
  })());
 });

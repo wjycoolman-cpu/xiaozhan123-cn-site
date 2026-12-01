@@ -85,10 +85,12 @@ function installInspectionPageTransport(root){
   if(typeof indexedDB==='undefined')throw Error('当前浏览器无法保存登录和草稿，请使用系统浏览器的普通模式打开。');
   if(typeof document.createElement('dialog').showModal!=='function')throw Error('当前浏览器版本过旧，请更新浏览器后打开点检系统。');
   let workerReady=false;
+  const expectedWorker=new URL('cloud-transport-sw.js',root).href;
+  const ownsController=()=>navigator.serviceWorker?.controller?.scriptURL===expectedWorker;
   try{if(navigator.serviceWorker&&typeof navigator.serviceWorker.register==='function'){
    const register=navigator.serviceWorker.register(new URL('cloud-transport-sw.js',root),{scope:root.pathname,updateViaCache:'none'});
-   if(navigator.serviceWorker.controller){workerReady=true;register.catch(()=>{})}
-   else try{await bounded(register.then(()=>navigator.serviceWorker.ready),3000);if(!navigator.serviceWorker.controller)await bounded(new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true})),1000);workerReady=!!navigator.serviceWorker.controller}catch{}
+   if(ownsController()){workerReady=true;register.catch(()=>{})}
+   else try{await bounded(register.then(()=>navigator.serviceWorker.ready),3000);if(!ownsController())await bounded(new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true})),1000);workerReady=ownsController()}catch{}
   }}catch{}
   if(!workerReady)installInspectionPageTransport(root);
   await new Promise((resolve,reject)=>{const s=document.createElement('script'),timer=setTimeout(()=>{s.remove();reject(Error('页面加载超时，请点击重试'))},20000);s.src=new URL('assets/'+runtime,root);s.onload=()=>{clearTimeout(timer);resolve()};s.onerror=()=>{clearTimeout(timer);s.remove();reject(Error('页面加载失败，请点击重试'))};document.body.appendChild(s)});

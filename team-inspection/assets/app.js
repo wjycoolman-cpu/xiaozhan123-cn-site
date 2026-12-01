@@ -25,6 +25,15 @@ function demoBanner(){return DEMO_MODE?'<section class="demo-banner" aria-label=
 let me=null,day='',page='tasks',rows=[],calendarInfo={},filter='all',search='',stream=null,captures=[],refreshBusy=false,csrf='',requestSerial=0,dialogSerial=0;
 let reportFilter='all',reportSearch='';
 let authVersion=0,bootstrapSerial=0,lastLoadedView='',lastLoadedAt='',toastTimer=null,toastRevealTimer=null,localDrafts=[],taskLoadFailure=null;
+let taskDataStale=false,lastProgressRead=0,lastProgressInput=-Infinity;
+document.addEventListener('input',event=>{if(event.target.closest?.('.main'))lastProgressInput=performance.now()},true);
+document.addEventListener('change',event=>{if(event.target.closest?.('.main'))lastProgressInput=performance.now()},true);
+function markProgressStale(){
+ taskDataStale=true;
+ document.querySelectorAll('#content [data-progress-state]').forEach(node=>{node.textContent='待同步';node.className='badge gray';node.title='尚未取得最新记录，不能据此判断是否超时'});
+ document.querySelectorAll('#content .tasktile').forEach(node=>{node.classList.remove('task-state-done','task-state-late');node.classList.add('task-state-pending')});
+}
+
 const title={tasks:'我的每日点检',overview:'全员点检进度',report:'每日图片与清单',settings:'班组设置',people:'人员管理'};
 const pageIntro={tasks:'按截止时间查看安排，进入项目现场拍照。',overview:'查看班组待办，点击统计可筛选任务。',report:'查找现场照片、提交记录和当天完整清单。',settings:'维护项目、排班和班组规则。',people:'管理人员账号，按实际安排分配项目。'};
 function navigationIcon(name){const paths={tasks:'<rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4V2h6v2M8 11l2 2 5-5M8 17h8"/>',overview:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',report:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 7h8M8 11h8M8 15h4"/>',people:'<circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 4a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 5v1"/>',settings:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'};return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths[name]||paths.tasks}</svg>`}
@@ -42,7 +51,7 @@ async function api(path,body,ctx){
  const generation=authVersion,controller=typeof AbortController==='function'?new AbortController():null;
  const timeout=controller?setTimeout(()=>controller.abort(),body===undefined?40000:path==='/api/login'?40000:path==='/api/capture'?120000:90000):null;
  try{
-  const res=await fetch(url,{method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:body===undefined?undefined:JSON.stringify(body),...(controller?{signal:controller.signal}:{})});
+  const res=await fetch(url,{cache:'no-store',method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:body===undefined?undefined:JSON.stringify(body),...(controller?{signal:controller.signal}:{})});
   let data;try{data=await res.json()}catch{const error=Error('服务暂时没有返回有效内容，请重试');error.code='network_error';throw error}
   if(generation!==authVersion)throw sessionChanged();if(ctx)assertSession(ctx);
   if(!res.ok){const error=Error(typeof data.error==='string'?data.error.replace(/Mac/g,'云端'):'请求失败');error.status=res.status;error.code=data.code;error.data=data;error.draft=data.draft;
@@ -64,7 +73,7 @@ function dismissToast(){clearTimeout(toastTimer);clearTimeout(toastRevealTimer);
 function toast(s){const node=$('#toast'),message=String(s),repeating=!node.hidden&&node.textContent===message;clearTimeout(toastTimer);clearTimeout(toastRevealTimer);positionToast();node.hidden=false;if(repeating){node.textContent='';toastRevealTimer=setTimeout(()=>node.textContent=message,0)}else node.textContent=message;toastTimer=setTimeout(()=>node.hidden=true,4300)}
 function dateShift(d,k){const x=new Date(d+'T12:00:00+08:00');x.setUTCDate(x.getUTCDate()+k);return x.toISOString().slice(0,10)}
 function hm(s){return s?.slice(11,19)||''}function stamp(s){return s?`${s.slice(0,10)} ${s.slice(11,19)}`:''}
-function statusBadge(r){const cls=r.status==='已超时'?'red':r.status==='超时完成'?'amber':r.completed_at?'success':'amber';return `<span class="badge ${cls}">${r.status}</span>`}
+function statusBadge(r){const cls=r.status==='已超时'?'red':r.status==='超时完成'?'amber':r.completed_at?'success':'amber';return `<span class="badge ${taskDataStale?'gray':cls}" data-progress-state>${taskDataStale?'待同步':r.status}</span>`}
 function ruleText(t){const r=t.rule;return r==='visit_once'?'临时参观点检':r==='daily'?(t.exclude_weekends===true?'周一至周五':'每天'):r==='workday'?'仅工作日':r==='semimonthly'?'每月上、下半月各一次':r==='weekly'?'每周'+t.weekdays.map(d=>'一二三四五六日'[d]).join('、')+(t.shift==='previous'?' · 休息日提前':' · 休息日顺延'):r==='monthly'?'每月'+t.days.join('、')+'日 · 休息日顺延':`每${t.cycle}周轮值 · ${r==='rotation_clean'?'工作日打扫':'最后工作日交接'}`}
 function requiredPhotoCategories(task){
  if(task?.rule==='visit_once')return Array.isArray(task.required_categories)?task.required_categories.filter(x=>typeof x==='string'&&x):[];
@@ -156,12 +165,13 @@ function go(p){
  if(!allowed.includes(p))return;
  dialogSerial++;page=p;filter=p==='tasks'||p==='overview'?'pending':'all';search='';return load();
 }
-function isEditing(){const active=document.activeElement;return /^(INPUT|TEXTAREA|SELECT)$/.test(active?.tagName||'')||!!active?.isContentEditable}
+function isEditing(){const active=document.activeElement;if(!/^(INPUT|TEXTAREA|SELECT)$/.test(active?.tagName||'')&&!active?.isContentEditable)return false;return !!active.closest?.('#dialog')||['settings','people'].includes(page)||performance.now()-lastProgressInput<2000}
 async function load(silent=false){
  if(!me||me.force_change||silent&&isEditing())return false;
  syncToolExpiry();
  if(['tasks','overview'].includes(page))dailyConfirmationUI?.refresh();else dailyConfirmationUI?.reset();
  const serial=++requestSerial,generation=authVersion,requestedDay=day,requestedPage=page,previousToday=me.today;
+ const active=silent?document.activeElement:null,focus=active?.id&&active.closest?.('.main')?{id:active.id,start:active.selectionStart,end:active.selectionEnd}:null;
  const view=me.user_key+':'+requestedPage+':'+requestedDay,refresh=$('#refreshprogress');
  if(taskLoadFailure&&(taskLoadFailure.view!==view||taskLoadFailure.generation!==generation)){taskLoadFailure=null;connectionNotice('')}
  if($('.main'))$('.main').setAttribute('data-view',requestedPage);$('#pagetitle').textContent=title[requestedPage];if($('#pageintro'))$('#pageintro').textContent=pageIntro[requestedPage]||'';$$('[data-page]').forEach(button=>{button.classList.toggle('active',button.dataset.page===requestedPage);button.setAttribute('aria-current',button.dataset.page===requestedPage?'page':'false')});
@@ -179,7 +189,8 @@ async function load(silent=false){
    if(requestedDay===previousToday&&serverToday!==previousToday){day=serverToday;$('#date').value=day;return await load(silent)}
    rows=requestedPage==='tasks'?data.tasks.filter(row=>row.worker_ids.includes(me.user_key)||row.delegated||(row.rule==='visit_once'&&canManageVisit(me.user_key))):data.tasks;calendarInfo=data;
    let drafts=[];try{if(typeof DraftStore.list==='function')drafts=await DraftStore.list(me.user_key)}catch{}
-   if(serial!==requestSerial||generation!==authVersion)return false;localDrafts=drafts;renderContent();
+   if(serial!==requestSerial||generation!==authVersion)return false;localDrafts=drafts;taskDataStale=false;lastProgressRead=performance.now();renderContent();
+   if(focus){const restored=document.getElementById(focus.id);restored?.focus({preventScroll:true});if(restored&&Number.isInteger(focus.start))try{restored.setSelectionRange(focus.start,focus.end)}catch{}}
    lastLoadedAt=data.server_time.slice(11,19);
   }
   lastLoadedView=view;if(!['tasks','overview','report'].includes(requestedPage))lastLoadedAt=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date());
@@ -188,8 +199,8 @@ async function load(silent=false){
  }catch(error){
   if(error.obsolete||serial!==requestSerial||generation!==authVersion||!me)return false;
   const message=error.message+(lastLoadedView===view?'，正在显示上次成功加载的记录。':'');
-  if(['tasks','overview','report'].includes(requestedPage))taskLoadFailure={view,generation,message};
-  syncStatus(lastLoadedAt?'上次更新 '+lastLoadedAt:'尚未连接成功');connectionNotice(message);
+  if(['tasks','overview','report'].includes(requestedPage)){taskLoadFailure={view,generation,message};markProgressStale()}
+  syncStatus(lastLoadedAt?'上次更新 '+lastLoadedAt+' · 待同步':'尚未连接成功');connectionNotice(message);
   if(lastLoadedView!==view){$('#content').innerHTML=`<div class="empty"><p class="error" role="status">${esc(error.message)}</p><div class="task-empty-actions"><button type="button" id="retryload" class="primary">重新加载</button></div></div>`;$('#retryload').onclick=()=>load()}
   return false;
  }finally{if(serial===requestSerial&&generation===authVersion&&refresh){refresh.disabled=false;refresh.textContent='刷新'}}
@@ -1405,14 +1416,17 @@ function editTask(t,users){
  };
 }
 async function autoRefresh(){
- if(!me||me.force_change||$('#dialog').open||document.hidden||refreshBusy||isEditing()||!['tasks','overview'].includes(page))return;
+ if(!me||me.force_change||document.hidden||!['tasks','overview','report'].includes(page))return;
+ if(lastProgressRead&&performance.now()-lastProgressRead>90000){markProgressStale();syncStatus('上次更新 '+lastLoadedAt+' · 待同步')}
+ if($('#dialog').open||refreshBusy||isEditing()||renderReport.exportBusy)return;
  refreshBusy=true;
  try{const loaded=await load(true);if(!loaded)return;if(!DEMO_MODE&&'Notification' in window&&Notification.permission==='granted'){
   for(const row of rows.filter(r=>r.status==='已超时')){const key=appStorageKey('notified:'+me.user_key+':'+row.instance_id+':'+row.due);if(!sessionStorage.getItem(key)){new Notification('点检超时未完成',{body:`${row.area} · ${row.name}\n待执行人员：${row.workers.join('、')}`});sessionStorage.setItem(key,'1')}}
  }}catch{}finally{refreshBusy=false}
 }
 setInterval(autoRefresh,30000);
-window.addEventListener('offline',()=>connectionNotice('网络可能已断开。已保存的草稿会保留，操作失败时可在恢复网络后重试。'));
+window.addEventListener('pageshow',event=>{if(event.persisted){markProgressStale();autoRefresh()}});
+window.addEventListener('offline',()=>{markProgressStale();connectionNotice('网络可能已断开，列表为上次记录，状态待同步。照片草稿保留，网络恢复后会重新读取。')});
 window.addEventListener('online',()=>{if(!me&&$('#reconnect')){bootstrap();return}connectionNotice('检测到网络变化，可以刷新进度；照片草稿仍保留。');autoRefresh()});
 if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!me&&$('#reconnect')){bootstrap();return}refreshBackgroundStatus().catch(()=>{});resumeBackgroundSubmissions();autoRefresh()}});
 bootstrap();
