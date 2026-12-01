@@ -892,8 +892,32 @@ dialog > .demo-banner { margin-bottom: 18px; }
   .login .brand { padding: 10px 20px; }
   .login .brand-logo { width: 48px; height: 36px; }
 }
+
+/* local_fix: retain navy workspace, original logo and system font.
+   Compact feedback follows Atlassian inline-message and Material progress patterns.
+   https://atlassian.design/components/inline-message/
+   https://m2.material.io/components/progress-indicators
+   Main focus: tasks; status uses one short line plus a reachable action. */
+:root { --inspection-brand-height: 30px; --inspection-card-space: 16px; }
+.login { margin: 24px auto; padding-bottom: 0; }
+.login .brand { padding: 6px var(--inspection-card-space); gap: 8px; font-size: 17px; }
+.login .brand-logo { width: 40px; height: var(--inspection-brand-height); }
+.login .panel { padding: var(--inspection-card-space); }
+.login h1 { margin: 0 0 12px; font-size: 22px; line-height: 1.35; }
+.connection-card { width: min(400px, calc(100% - 24px)); }
+.connection-card h1 { font-size: 18px; margin-bottom: 6px; }
+.connection-card p { margin: 0 0 12px; }
+.connection-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.connection-actions button { min-height: 44px; padding: 8px 14px; }
+.sidebar .brand-logo { width: 36px; height: 28px; }
+@media screen and (max-width: 650px) {
+ .login { margin-top: 12px; }
+ .sidebar .brand { min-height: 28px; font-size: 14px; }
+ .sidebar .brand-logo { width: 34px; height: 26px; }
+ .sidebar { padding-top: max(4px, env(safe-area-inset-top, 0px)); padding-bottom: 4px; }
+}
 </style>
-  <link rel="preload" as="script" href="../assets/runtime.2f329888284033d9.js">
+  <link rel="preload" as="script" href="../assets/runtime.4496653e8576df5a.js">
   <link rel="preconnect" href="https://team-inspection-357327-11-1458711699.sh.run.tcloudbase.com" crossorigin>
 </head>
 <body data-initial-login="true" data-web-base="/team-inspection/demo" data-app-base="/demo" data-demo="true">
@@ -905,6 +929,6 @@ document.addEventListener('submit',event=>{if(document.body.dataset.initialLogin
 document.getElementById('togglepassword').onclick=()=>{const p=document.getElementById('password'),b=document.getElementById('togglepassword');p.type=p.type==='password'?'text':'password';b.textContent=p.type==='password'?'显示':'隐藏'};
 try{if(localStorage.getItem('inspection-active:'+document.body.dataset.webBase)==='1'){document.getElementById('login').hidden=true;document.querySelector('.login h1').textContent='正在读取点检…';document.querySelector('.login-lead').textContent='';document.querySelector('.login-footnote').hidden=true}}catch{}
 </script>
-  <script async data-runtime="runtime.2f329888284033d9.js" src="../cloud-boot.3966dba7942a97ba.js"></script>
+  <script async data-runtime="runtime.4496653e8576df5a.js" src="../cloud-boot.dde0cac93a343a5b.js"></script>
 </body>
 </html>

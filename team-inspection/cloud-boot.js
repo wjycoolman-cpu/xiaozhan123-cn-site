@@ -78,21 +78,15 @@ function installInspectionPageTransport(root){
   }catch(error){if(typeof toast==='function')toast(error.message)}
  },true);
  let loading=false,loaded=false;
- const bounded=(promise,ms)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('连接超时，请点击重试')),ms);promise.then(value=>{clearTimeout(timer);resolve(value)},error=>{clearTimeout(timer);reject(error)})});
  async function start(){
  if(loading||loaded)return;loading=true;
  try{
   if(typeof indexedDB==='undefined')throw Error('当前浏览器无法保存登录和草稿，请使用系统浏览器的普通模式打开。');
   if(typeof document.createElement('dialog').showModal!=='function')throw Error('当前浏览器版本过旧，请更新浏览器后打开点检系统。');
-  let workerReady=false;
+  // Online requests must not wait for service-worker installation/activation.
   const expectedWorker=new URL('cloud-transport-sw.js',root).href;
-  const ownsController=()=>navigator.serviceWorker?.controller?.scriptURL===expectedWorker;
-  try{if(navigator.serviceWorker&&typeof navigator.serviceWorker.register==='function'){
-   const register=navigator.serviceWorker.register(new URL('cloud-transport-sw.js',root),{scope:root.pathname,updateViaCache:'none'});
-   if(ownsController()){workerReady=true;register.catch(()=>{})}
-   else try{await bounded(register.then(()=>navigator.serviceWorker.ready),3000);if(!ownsController())await bounded(new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true})),1000);workerReady=ownsController()}catch{}
-  }}catch{}
-  if(!workerReady)installInspectionPageTransport(root);
+  if(navigator.serviceWorker?.controller?.scriptURL!==expectedWorker)installInspectionPageTransport(root);
+  try{navigator.serviceWorker?.register(new URL('cloud-transport-sw.js',root),{scope:root.pathname,updateViaCache:'none'}).catch(()=>{})}catch{}
   await new Promise((resolve,reject)=>{const s=document.createElement('script'),timer=setTimeout(()=>{s.remove();reject(Error('页面加载超时，请点击重试'))},20000);s.src=new URL('assets/'+runtime,root);s.onload=()=>{clearTimeout(timer);resolve()};s.onerror=()=>{clearTimeout(timer);s.remove();reject(Error('页面加载失败，请点击重试'))};document.body.appendChild(s)});
   loaded=true;
  }catch(error){const e=document.getElementById('loginerror'),b=document.getElementById('loginbutton'),f=document.getElementById('login');if(f)f.hidden=false;const h=document.querySelector('.login h1');if(h)h.textContent='连接未完成';if(e)e.textContent=error.message||'连接未完成，请点击重试';if(b){b.disabled=false;b.textContent='重试连接'}}

@@ -883,3 +883,27 @@ dialog > .demo-banner { margin-bottom: 18px; }
   .login .brand { padding: 10px 20px; }
   .login .brand-logo { width: 48px; height: 36px; }
 }
+
+/* local_fix: retain navy workspace, original logo and system font.
+   Compact feedback follows Atlassian inline-message and Material progress patterns.
+   https://atlassian.design/components/inline-message/
+   https://m2.material.io/components/progress-indicators
+   Main focus: tasks; status uses one short line plus a reachable action. */
+:root { --inspection-brand-height: 30px; --inspection-card-space: 16px; }
+.login { margin: 24px auto; padding-bottom: 0; }
+.login .brand { padding: 6px var(--inspection-card-space); gap: 8px; font-size: 17px; }
+.login .brand-logo { width: 40px; height: var(--inspection-brand-height); }
+.login .panel { padding: var(--inspection-card-space); }
+.login h1 { margin: 0 0 12px; font-size: 22px; line-height: 1.35; }
+.connection-card { width: min(400px, calc(100% - 24px)); }
+.connection-card h1 { font-size: 18px; margin-bottom: 6px; }
+.connection-card p { margin: 0 0 12px; }
+.connection-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.connection-actions button { min-height: 44px; padding: 8px 14px; }
+.sidebar .brand-logo { width: 36px; height: 28px; }
+@media screen and (max-width: 650px) {
+ .login { margin-top: 12px; }
+ .sidebar .brand { min-height: 28px; font-size: 14px; }
+ .sidebar .brand-logo { width: 34px; height: 26px; }
+ .sidebar { padding-top: max(4px, env(safe-area-inset-top, 0px)); padding-bottom: 4px; }
+}

@@ -126,12 +126,16 @@ async function loginPage(){
  if(initial){$('#username').value=initial.username;$('#password').value=initial.password;if(initial.focus==='username'||initial.focus==='password')document.getElementById(initial.focus)?.focus();if(initial.queued)queueMicrotask(()=>$('#login')?.requestSubmit())}
 
 }
-async function bootstrap(){
+let bootstrapRetryTimer;
+async function bootstrap(attempt=0){
+ clearTimeout(bootstrapRetryTimer);
  const serial=++bootstrapSerial;
+ const reconnect=$('#reconnect');if(reconnect){reconnect.disabled=true;reconnect.textContent='正在连接…'}
  try{const user=await api('/api/me');if(serial!==bootstrapSerial)return;delete document.body.dataset.initialLogin;delete document.body.dataset.loginQueued;try{localStorage.setItem('inspection-active:'+(document.body.dataset.webBase||APP_BASE),'1')}catch{}authVersion++;resetBackgroundStatus();taskLoadFailure=null;toolExpiryUI?.reset();me=user;csrf=user.csrf;day=user.today;page=user.admin||user.observer?'overview':'tasks';filter='pending';search='';localDrafts=[];lastLoadedView='';shell();if(user.force_change)return changePassword(true);await load()}
  catch(error){if(error.obsolete||serial!==bootstrapSerial)return;if(error.status===401)return;if(me){connectionNotice(error.message);return}
-  $('#root').innerHTML=`<div class="login">${demoBanner()}<div class="brand"><span class="brand-logo" role="img" aria-label="生产准备组班组标识"></span><span>班组点检</span></div><section class="panel"><h1>暂时连接不上系统</h1><p class="muted">连接暂时中断，登录记录和已保存的草稿会保留。</p><p class="error" role="status">${esc(error.message)}</p><button id="reconnect" class="primary">重新连接</button></section></div>`;
+  $('#root').innerHTML=`<div class="login connection-card">${demoBanner()}<div class="brand"><span class="brand-logo" role="img" aria-label="生产准备组班组标识"></span><span>班组点检</span></div><section class="panel"><h1>连接暂时中断</h1><p class="muted">登录和草稿已保留。</p><div class="connection-actions"><span class="small muted" role="status">${attempt<2?'稍后自动重试…':'请检查网络后重试'}</span><button id="reconnect" class="primary">重新连接</button></div></section></div>`;
   $('#reconnect').onclick=()=>bootstrap();
+  if(attempt<2)bootstrapRetryTimer=setTimeout(()=>{if(serial===bootstrapSerial&&!me&&$('#reconnect'))bootstrap(attempt+1)},attempt===0?1500:4000);
  }
 }
 function secondaryNavigation(){return !me?[]:[...(me.admin||me.people_manager?[{page:'people',name:'人员管理',symbol:'♙'}]:[]),...(me.admin?[{page:'settings',name:'班组设置',symbol:'⚙'}]:[])]}
