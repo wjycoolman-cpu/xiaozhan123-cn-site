@@ -171,7 +171,6 @@ async function load(silent=false){
  syncToolExpiry();
  if(['tasks','overview'].includes(page))dailyConfirmationUI?.refresh();else dailyConfirmationUI?.reset();
  const serial=++requestSerial,generation=authVersion,requestedDay=day,requestedPage=page,previousToday=me.today;
- const active=silent?document.activeElement:null,focus=active?.id&&active.closest?.('.main')?{id:active.id,start:active.selectionStart,end:active.selectionEnd}:null;
  const view=me.user_key+':'+requestedPage+':'+requestedDay,refresh=$('#refreshprogress');
  if(taskLoadFailure&&(taskLoadFailure.view!==view||taskLoadFailure.generation!==generation)){taskLoadFailure=null;connectionNotice('')}
  if($('.main'))$('.main').setAttribute('data-view',requestedPage);$('#pagetitle').textContent=title[requestedPage];if($('#pageintro'))$('#pageintro').textContent=pageIntro[requestedPage]||'';$$('[data-page]').forEach(button=>{button.classList.toggle('active',button.dataset.page===requestedPage);button.setAttribute('aria-current',button.dataset.page===requestedPage?'page':'false')});
@@ -189,7 +188,9 @@ async function load(silent=false){
    if(requestedDay===previousToday&&serverToday!==previousToday){day=serverToday;$('#date').value=day;return await load(silent)}
    rows=requestedPage==='tasks'?data.tasks.filter(row=>row.worker_ids.includes(me.user_key)||row.delegated||(row.rule==='visit_once'&&canManageVisit(me.user_key))):data.tasks;calendarInfo=data;
    let drafts=[];try{if(typeof DraftStore.list==='function')drafts=await DraftStore.list(me.user_key)}catch{}
-   if(serial!==requestSerial||generation!==authVersion)return false;localDrafts=drafts;taskDataStale=false;lastProgressRead=performance.now();renderContent();
+   if(serial!==requestSerial||generation!==authVersion)return false;localDrafts=drafts;taskDataStale=false;lastProgressRead=performance.now();
+   const active=silent?document.activeElement:null,focus=active?.id&&active.closest?.('.main')?{id:active.id,start:active.selectionStart,end:active.selectionEnd}:null;
+   renderContent();
    if(focus){const restored=document.getElementById(focus.id);restored?.focus({preventScroll:true});if(restored&&Number.isInteger(focus.start))try{restored.setSelectionRange(focus.start,focus.end)}catch{}}
    lastLoadedAt=data.server_time.slice(11,19);
   }
