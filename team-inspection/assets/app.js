@@ -23,7 +23,7 @@ function downloadName(name){return DEMO_MODE?'演示-'+name:name}
 function canManageVisit(user){return DEMO_MODE?user==='张铮':['黄帅','陈尹之'].includes(user)}
 function demoBanner(){return DEMO_MODE?'<section class="demo-banner" aria-label="演示环境说明"><b>演示环境 · 独立数据</b><p>这里的账号、照片与记录均为演示数据，不连接正式班组。演示主账号900001，密码123456保持不变。</p></section>':''}
 let me=null,day='',page='tasks',rows=[],calendarInfo={},filter='all',search='',stream=null,captures=[],refreshBusy=false,csrf='',requestSerial=0,dialogSerial=0;
-let reportFilter='photos',reportSearch='';
+let reportFilter='all',reportSearch='';
 let authVersion=0,bootstrapSerial=0,lastLoadedView='',lastLoadedAt='',toastTimer=null,toastRevealTimer=null,localDrafts=[],taskLoadFailure=null;
 const title={tasks:'我的每日点检',overview:'全员点检进度',report:'每日图片与清单',settings:'班组设置',people:'人员管理'};
 const pageIntro={tasks:'按截止时间查看安排，进入项目现场拍照。',overview:'查看班组待办，点击统计可筛选任务。',report:'查找现场照片、提交记录和当天完整清单。',settings:'维护项目、排班和班组规则。',people:'管理人员账号，按实际安排分配项目。'};
@@ -63,7 +63,7 @@ function positionToast(){const node=$('#toast'),dialog=$('#dialog'),target=dialo
 function dismissToast(){clearTimeout(toastTimer);clearTimeout(toastRevealTimer);const node=$('#toast');if(node){node.hidden=true;node.textContent=''}}
 function toast(s){const node=$('#toast'),message=String(s),repeating=!node.hidden&&node.textContent===message;clearTimeout(toastTimer);clearTimeout(toastRevealTimer);positionToast();node.hidden=false;if(repeating){node.textContent='';toastRevealTimer=setTimeout(()=>node.textContent=message,0)}else node.textContent=message;toastTimer=setTimeout(()=>node.hidden=true,4300)}
 function dateShift(d,k){const x=new Date(d+'T12:00:00+08:00');x.setUTCDate(x.getUTCDate()+k);return x.toISOString().slice(0,10)}
-function hm(s){return s?.slice(11,16)||''}function stamp(s){return s?`${s.slice(0,10)} ${s.slice(11,19)}`:''}
+function hm(s){return s?.slice(11,19)||''}function stamp(s){return s?`${s.slice(0,10)} ${s.slice(11,19)}`:''}
 function statusBadge(r){const cls=r.status==='已超时'?'red':r.status==='超时完成'?'amber':r.completed_at?'success':'amber';return `<span class="badge ${cls}">${r.status}</span>`}
 function ruleText(t){const r=t.rule;return r==='visit_once'?'临时参观点检':r==='daily'?(t.exclude_weekends===true?'周一至周五':'每天'):r==='workday'?'仅工作日':r==='semimonthly'?'每月上、下半月各一次':r==='weekly'?'每周'+t.weekdays.map(d=>'一二三四五六日'[d]).join('、')+(t.shift==='previous'?' · 休息日提前':' · 休息日顺延'):r==='monthly'?'每月'+t.days.join('、')+'日 · 休息日顺延':`每${t.cycle}周轮值 · ${r==='rotation_clean'?'工作日打扫':'最后工作日交接'}`}
 function requiredPhotoCategories(task){
@@ -231,7 +231,7 @@ function focusTaskList(){
  list?.scrollIntoView?.({block:'start'});
 }
 function viewCompletedRecords(){
- if(me?.admin||me?.observer){reportFilter='photos';reportSearch='';go('report');return}
+ if(me?.admin||me?.observer){reportFilter='all';reportSearch='';go('report');return}
  filter='done';search='';if($('#filter'))$('#filter').value=filter;if($('#search'))$('#search').value='';renderTaskList();focusTaskList();
 }
 function canExportOverdue(){
@@ -1304,12 +1304,12 @@ function renderCaptures(){
  });cameraControls(ctx)
 }
 window.addEventListener('online',()=>{resumeBackgroundSubmissions();if(draftContext&&!draftContext.pending)syncDraft(draftContext).catch(e=>{if(!e.obsolete)toast(e.message)})});
-function renderReport(){
+function renderReport(){if(renderReport.loadedDay!==day){reportFilter='all';reportSearch='';renderReport.loadedDay=day}
  if(!me?.admin&&!me?.observer){$('#content').innerHTML='<div class="empty">你的账号可在“我的点检”查看本人项目记录。</div>';return}
- if(!['photos','all','pending'].includes(reportFilter))reportFilter='photos';
+ if(!['photos','all','pending'].includes(reportFilter))reportFilter='all';
  const s=summary(),allPhotos=rows.reduce((n,r)=>n+r.photos.length,0);
- const recordHTML=(r,print=false)=>`<article class="report-item"><div class="row"><h3>${esc(r.name)}</h3>${statusBadge({...r,status:esc(r.status)})}</div><p class="muted small">${esc(r.area)} · 截止 ${esc(hm(r.due))} · 授权人员：${esc(r.workers.join('、'))}</p><div class="small">${r.submissions.length?r.submissions.map(sub=>`<p>提交人：${esc(sub.user)} · ${esc(stamp(sub.at))}${sub.late?' · 超时提交':''}<br>${esc(sub.note||'')}</p>`).join(''):'<p>尚未提交</p>'}</div>${r.extensions.length?`<p class="small">延时记录：${r.extensions.map(e=>`${esc(e.user)} / ${esc(e.reason)} / ${e.state==='approved'?'已生效':e.state==='pending'?'审批已停用':e.state==='cancelled'?'任务已完成，申请结束':'已拒绝'}`).join('；')}</p>`:''}<div class="report-photos">${r.photos.map(p=>`<figure><img src="${esc(appURL('/api/photo?id='+encodeURIComponent(p.id)+(print?'':'&thumbnail=1')))}" alt="${esc(r.name+' · '+p.category+' · '+p.user)}" loading="lazy" decoding="async"${print?'':` data-photo="${esc(p.id)}"`}>${print?'':`<button type="button" data-retry-photo="${esc(p.id)}" hidden>照片加载失败，点此重试</button>`}<figcaption>${esc(p.user)} · ${esc(p.category)} · ${esc(stamp(p.captured_at))}${print?'':' · 点图查看大图'}</figcaption></figure>`).join('')}</div></article>`;
- $('#content').innerHTML=`<div class="records-link no-print"><span><b>${esc(day)} · 已完成 ${s.complete} / ${s.total} 项</b><br>${allPhotos} 张现场照片 · ${s.pending?'尚有 '+s.pending+' 项未完成':s.total?'当天任务已全部完成':'当天没有应检任务'}</span></div>${overdueExportButton()}<div class="record-controls no-print"><input id="reportsearch" type="search" value="${esc(reportSearch)}" placeholder="搜索项目、区域、提交人" aria-label="搜索汇总项目、区域或提交人"><select id="reportfilter" aria-label="筛选汇总记录"><option value="photos">照片或无添加</option><option value="all">全部清单</option><option value="pending">未完成项目</option></select></div><p id="reportresult" class="small muted no-print" role="status" aria-live="polite"></p><section id="reportlist" class="panel report-list no-print"></section><details class="report-export no-print"><summary>导出当天完整清单</summary><p class="small muted">导出包含当天全部项目和照片，不受上面的搜索、筛选影响。</p><div class="toolbar no-print"><button type="button" id="jpgexport" class="primary">下载汇总图片 JPG</button><button type="button" id="svgexport">下载完整长图 SVG</button><button type="button" id="csvexport">导出检查清单 CSV</button><button type="button" id="printreport">打印 / 保存 PDF</button></div></details><div class="print-only"><h1>每日点检完整清单 · ${esc(day)}</h1><p>应检 ${s.total} 项 · 已完成 ${s.complete} 项 · 未完成 ${s.pending} 项</p><section class="panel report-list">${rows.length?rows.map(r=>recordHTML(r,true)).join(''):'<div class="empty">当天没有应检任务。</div>'}</section></div>`;
+ const recordHTML=(r,print=false)=>`<article class="report-item"><div class="row"><h3>${esc(r.name)}</h3>${statusBadge({...r,status:esc(r.status)})}</div><p class="muted small">${esc(r.area)} · 截止 ${esc(taskDeadlineLabel(r.due))} · 授权人员：${esc(r.workers.join('、'))}</p><div class="small">${r.submissions.length?r.submissions.map(sub=>`<p>提交人：${esc(sub.user)} · ${esc(stamp(sub.at))}${sub.late?' · 超时提交':''}<br>${esc(sub.note||'')}</p>`).join(''):'<p>尚未提交</p>'}</div>${r.extensions.length?`<p class="small">延时记录：${r.extensions.map(e=>`${esc(e.user)} / ${esc(e.reason)} / ${e.state==='approved'?'已生效':e.state==='pending'?'审批已停用':e.state==='cancelled'?'任务已完成，申请结束':'已拒绝'}`).join('；')}</p>`:''}<div class="report-photos">${r.photos.map(p=>`<figure><img src="${esc(appURL('/api/photo?id='+encodeURIComponent(p.id)+(print?'':'&thumbnail=1')))}" alt="${esc(r.name+' · '+p.category+' · '+p.user)}" loading="lazy" decoding="async"${print?'':` data-photo="${esc(p.id)}"`}>${print?'':`<button type="button" data-retry-photo="${esc(p.id)}" hidden>照片加载失败，点此重试</button>`}<figcaption>${esc(p.user)} · ${esc(p.category)} · ${esc(stamp(p.captured_at))}${print?'':' · 点图查看大图'}</figcaption></figure>`).join('')}</div></article>`;
+ $('#content').innerHTML=`<div class="records-link no-print"><span><b>${esc(day)} · 已完成 ${s.complete} / ${s.total} 项</b><br>${allPhotos} 张现场照片 · ${s.pending?'尚有 '+s.pending+' 项未完成':s.total?'当天任务已全部完成':'当天没有应检任务'}</span></div>${overdueExportButton()}<div class="record-controls no-print"><input id="reportsearch" type="search" value="${esc(reportSearch)}" placeholder="搜索项目、区域、提交人" aria-label="搜索汇总项目、区域或提交人"><select id="reportfilter" aria-label="筛选汇总记录"><option value="photos">照片或无添加</option><option value="all">全部清单</option><option value="pending">未完成项目</option></select></div><p id="reportresult" class="small muted no-print" role="status" aria-live="polite"></p><section id="reportlist" class="panel report-list no-print"></section><details class="report-export no-print"><summary>导出当天完整清单</summary><p class="small muted">导出包含当天全部项目和照片，不受上面的搜索、筛选影响。</p><div class="toolbar no-print"><button type="button" id="jpgexport" class="primary">下载全部汇总图片 ZIP</button><button type="button" id="svgexport">下载完整长图 SVG</button><button type="button" id="csvexport">导出检查清单 CSV</button><button type="button" id="printreport">打印 / 保存 PDF</button></div></details><div class="print-only"><h1>每日点检完整清单 · ${esc(day)}</h1><p>应检 ${s.total} 项 · 已完成 ${s.complete} 项 · 未完成 ${s.pending} 项</p><section class="panel report-list">${rows.length?rows.map(r=>recordHTML(r,true)).join(''):'<div class="empty">当天没有应检任务。</div>'}</section></div>`;
  bindOverdueExport();
  const renderRecords=()=>{
   const query=reportSearch.trim().toLowerCase();
@@ -1370,19 +1370,19 @@ function renderReport(){
   if(renderReport.exportBusy)return toast('正在导出完整清单，请稍候');
   const exportDay=day,exportUser=me?.user_key,exportVersion=typeof authVersion==='undefined'?0:authVersion,b=jpg;
   const checkSession=()=>{if(!me||me.user_key!==exportUser||(typeof authVersion!=='undefined'&&authVersion!==exportVersion))throw Error('登录状态已变化，请重新导出')};
-  renderReport.exportBusy=true;b.disabled=true;b.textContent='正在生成完整图片…';
+  let archive;renderReport.exportBusy=true;b.disabled=true;b.textContent='正在生成完整图片…';
   try{
    checkSession();const manifest=await api('/api/report-images?date='+encodeURIComponent(exportDay));checkSession();
    if(!Number.isInteger(manifest.pages)||manifest.pages<1||manifest.pages>500)throw Error('汇总页数异常，请刷新后重试');
-   for(let i=1;i<=manifest.pages;i++){
+   archive=createInspectionArchive();for(let i=1;i<=manifest.pages;i++){
     checkSession();b.textContent=`正在下载 ${i} / ${manifest.pages}…`;
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
     let blob;try{const revision=typeof manifest.revision==='string'&&/^[a-f0-9]{64}$/.test(manifest.revision)?'&revision='+encodeURIComponent(manifest.revision):'';const res=await fetch(appURL('/api/report.jpg?date='+encodeURIComponent(exportDay)+'&page='+i+revision),{signal:controller.signal});if(!res.ok)throw Error(res.status===409?'点检内容已变化，请重新生成全部图片':'图片生成失败，请稍后重试');blob=await res.blob()}finally{clearTimeout(timer)}
-    checkSession();download('点检汇总-'+exportDay+'-'+i+'.jpg',blob,'image/jpeg');
+    checkSession();archive.add('点检汇总-'+exportDay+'-'+String(i).padStart(3,'0')+'.jpg',new Uint8Array(await blob.arrayBuffer()));
    }
-   toast(manifest.pages>1?'汇总已分为'+manifest.pages+'张图片，请允许浏览器多文件下载':'汇总图片已下载');
+   const packed=archive.finish();download('点检汇总-'+exportDay+'-全部'+manifest.pages+'页.zip',packed,'application/zip');toast('已生成包含'+manifest.pages+'页JPG的压缩包，请保存后解压查看全部图片');
   }catch(e){toast(e.name==='AbortError'?'下载等待超时，请重新导出完整清单':e.message)}
-  finally{renderReport.exportBusy=false;b.disabled=false;b.textContent='下载汇总图片 JPG';const current=$('#jpgexport');if(current)current.disabled=false}
+  finally{archive?.cancel();renderReport.exportBusy=false;b.disabled=false;b.textContent='下载全部汇总图片 ZIP';const current=$('#jpgexport');if(current)current.disabled=false}
  };
  $('#svgexport').onclick=()=>{const exportDay=day,a=document.createElement('a');a.href=appURL('/api/report.svg?date='+encodeURIComponent(exportDay));a.download=downloadName('点检汇总-'+exportDay+'.svg');document.body.append(a);a.click();a.remove();toast('汇总图片包含当日清单和全部照片')};
  $('#printreport').onclick=()=>window.print();
