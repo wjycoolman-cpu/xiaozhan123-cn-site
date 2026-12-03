@@ -921,6 +921,7 @@ dialog > .demo-banner { margin-bottom: 18px; }
 @media screen and (max-width: 650px) {
  .datebar:has(#tomorrow) { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px; }
  .datebar:has(#tomorrow) input { width: 100%; min-width: 0; max-width: none; font-size: 14px; }
+ .datebar:has(#tomorrow) button { white-space: nowrap; min-height: 44px; padding: 8px 4px; }
  .datebar:has(#tomorrow) #today { grid-column: 1; }
  .datebar #tomorrow { grid-column: 2 / 4; }
 }
