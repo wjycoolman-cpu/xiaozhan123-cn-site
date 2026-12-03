@@ -207,11 +207,14 @@ async function loadView(silent=false){
    const data=initial&&requestedDay===me.today&&requestedPage===(me.admin||me.observer?'overview':'tasks')?initial:await api('/api/tasks?date='+requestedDay+(requestedPage==='tasks'?'&scope=mine':''));if(serial!==requestSerial||generation!==authVersion)return false;
    const serverToday=data.server_time.slice(0,10);me.today=serverToday;
    if(requestedDay===previousToday&&serverToday!==previousToday){day=serverToday;$('#date').value=day;return await load(silent)}
+   const previousRows=rows,wasStale=taskDataStale,calendarState=x=>JSON.stringify([x.workday,x.calendar_verified,x.next_calendar_year,x.next_calendar_ready]);
+   const previousCalendar=calendarState(calendarInfo);
    rows=requestedPage==='tasks'?data.tasks.filter(row=>row.worker_ids.includes(me.user_key)||row.delegated||(row.rule==='visit_once'&&canManageVisit(me.user_key))):data.tasks;calendarInfo=data;
+   const contentChanged=lastLoadedView!==view||wasStale||previousCalendar!==calendarState(data)||JSON.stringify(previousRows)!==JSON.stringify(rows);
    if(serial!==requestSerial||generation!==authVersion)return false;taskDataStale=false;lastProgressRead=performance.now();
    if(typeof DraftStore.list==='function')DraftStore.list(me.user_key).then(drafts=>{if(serial===requestSerial&&generation===authVersion){localDrafts=drafts;renderDraftResume()}}).catch(()=>{});
    const active=silent?document.activeElement:null,focus=active?.id&&active.closest?.('.main')?{id:active.id,start:active.selectionStart,end:active.selectionEnd}:null;
-   renderContent();
+   if(contentChanged)renderContent();
    if(focus){const restored=document.getElementById(focus.id);restored?.focus({preventScroll:true});if(restored&&Number.isInteger(focus.start))try{restored.setSelectionRange(focus.start,focus.end)}catch{}}
    lastLoadedAt=data.server_time.slice(11,19);
   }
