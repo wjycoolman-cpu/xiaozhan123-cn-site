@@ -27,7 +27,7 @@ self.addEventListener('fetch',event=>{
   const update=async()=>{const r=await fetch(event.request,{cache:'no-cache'});if(r.ok)await cache.put(key,r.clone());return r};
   if(shell&&hit){
    const network=update().then(response=>response.ok?response:hit.clone()).catch(()=>hit.clone());event.waitUntil(network.then(()=>{},()=>{}));
-   return Promise.race([network,new Promise(resolve=>setTimeout(()=>resolve(hit.clone()),1500))]);
+   return Promise.race([network,new Promise(resolve=>setTimeout(()=>resolve(hit.clone()),120))]);
   }
   if(hit)return hit;return update();
  })());

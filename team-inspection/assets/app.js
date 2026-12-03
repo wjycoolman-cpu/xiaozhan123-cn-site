@@ -131,7 +131,7 @@ async function bootstrap(attempt=0){
  clearTimeout(bootstrapRetryTimer);
  const serial=++bootstrapSerial;
  const reconnect=$('#reconnect');if(reconnect){reconnect.disabled=true;reconnect.textContent='正在连接…'}
- try{const user=await api('/api/me');if(serial!==bootstrapSerial)return;delete document.body.dataset.initialLogin;delete document.body.dataset.loginQueued;try{localStorage.setItem('inspection-active:'+(document.body.dataset.webBase||APP_BASE),'1')}catch{}authVersion++;resetBackgroundStatus();taskLoadFailure=null;toolExpiryUI?.reset();me=user;csrf=user.csrf;day=user.today;page=user.admin||user.observer?'overview':'tasks';filter='pending';search='';localDrafts=[];lastLoadedView='';shell();if(user.force_change)return changePassword(true);await load()}
+ try{const user=await api('/api/me?bootstrap=1');if(serial!==bootstrapSerial)return;delete document.body.dataset.initialLogin;delete document.body.dataset.loginQueued;try{localStorage.setItem('inspection-active:'+(document.body.dataset.webBase||APP_BASE),'1')}catch{}authVersion++;resetBackgroundStatus();taskLoadFailure=null;toolExpiryUI?.reset();me=user;csrf=user.csrf;day=user.today;page=user.admin||user.observer?'overview':'tasks';filter='pending';search='';localDrafts=[];lastLoadedView='';shell();if(user.force_change)return changePassword(true);await load()}
  catch(error){if(error.obsolete||serial!==bootstrapSerial)return;if(error.status===401)return;if(me){connectionNotice(error.message);return}
   $('#root').innerHTML=`<div class="login connection-card">${demoBanner()}<div class="brand"><span class="brand-logo" role="img" aria-label="生产准备组班组标识"></span><span>班组点检</span></div><section class="panel"><h1>连接暂时中断</h1><p class="muted">登录和草稿已保留。</p><div class="connection-actions"><span class="small muted" role="status">${attempt<2?'稍后自动重试…':'请检查网络后重试'}</span><button id="reconnect" class="primary">重新连接</button></div></section></div>`;
   $('#reconnect').onclick=()=>bootstrap();
@@ -141,12 +141,13 @@ async function bootstrap(attempt=0){
 function secondaryNavigation(){return !me?[]:[...(me.admin||me.people_manager?[{page:'people',name:'人员管理',symbol:'♙'}]:[]),...(me.admin?[{page:'settings',name:'班组设置',symbol:'⚙'}]:[])]}
 function shell(){
  const elevated=me.admin||me.observer,secondary=secondaryNavigation();
- $('#root').innerHTML=`<aside class="sidebar"><div class="brand"><span class="brand-logo" role="img" aria-label="生产准备组班组标识"></span><span>班组点检</span></div><nav class="nav" aria-label="主导航"><button type="button" data-page="tasks"><span class="nav-symbol" aria-hidden="true">${navigationIcon('tasks')}</span><span>我的点检</span></button>${elevated?`<button type="button" data-page="overview"><span class="nav-symbol" aria-hidden="true">${navigationIcon('overview')}</span><span>全员进度</span></button><button type="button" data-page="report"><span class="nav-symbol" aria-hidden="true">${navigationIcon('report')}</span><span>每日汇总</span></button>`:''}${secondary.map(n=>`<button type="button" data-page="${n.page}" data-nav-tier="secondary"><span class="nav-symbol" aria-hidden="true">${navigationIcon(n.page)}</span><span>${n.name}</span></button>`).join('')}${secondary.length?`<button type="button" class="nav-more" aria-haspopup="dialog"><span class="nav-symbol" aria-hidden="true">${navigationIcon('more')}</span><span>更多</span></button>`:''}</nav><div class="profile"><div><b>${esc(me.name)}</b><div class="small muted">工号 ${esc(me.employee_no)}</div><div class="small muted stack">${me.admin?'管理员':me.people_manager?'人员管理':me.observer?'点检负责人':'点检操作人员'}</div></div><div><button type="button" id="changepwd">改密码</button> <button type="button" id="logout">退出</button></div></div></aside><main class="main" data-view="${page}">${demoBanner()}<header class="header row"><div><h1 id="pagetitle"></h1><span class="muted small pageintro" id="pageintro"></span></div><div class="datebar"><button type="button" id="prevday" aria-label="前一天">←</button><input id="date" type="date" value="${esc(day)}" aria-label="查看点检日期"><button type="button" id="nextday" aria-label="后一天">→</button><button type="button" id="today">今天</button></div></header><div id="connectionnotice" class="banner" role="status" hidden></div><div id="backgrounduploads" class="banner no-print" role="status" hidden></div><div id="daymetrics"></div><button type="button" id="toolshort" class="tool-shortcut no-print" hidden></button><div class="workbench"><div class="workbench-notices"><div id="toolexpiry" class="no-print"></div><div id="dailyconfirmation" class="no-print" hidden></div></div><div class="workbench-tasks"><div id="week" class="week"></div><div class="syncbar"><span id="syncstatus" role="status" aria-live="polite" aria-atomic="true">正在连接点检服务…</span><div class="sync-actions"><button type="button" id="refreshprogress">↻ 刷新</button></div></div><div id="content"></div></div></div><div class="footer">时间按北京时间显示。工作日包含调休，休息日按班组排班。</div></main>`;
+ $('#root').innerHTML=`<aside class="sidebar"><div class="brand"><span class="brand-logo" role="img" aria-label="生产准备组班组标识"></span><span>班组点检</span></div><nav class="nav" aria-label="主导航"><button type="button" data-page="tasks"><span class="nav-symbol" aria-hidden="true">${navigationIcon('tasks')}</span><span>我的点检</span></button>${elevated?`<button type="button" data-page="overview"><span class="nav-symbol" aria-hidden="true">${navigationIcon('overview')}</span><span>全员进度</span></button><button type="button" data-page="report"><span class="nav-symbol" aria-hidden="true">${navigationIcon('report')}</span><span>每日汇总</span></button>`:''}${secondary.map(n=>`<button type="button" data-page="${n.page}" data-nav-tier="secondary"><span class="nav-symbol" aria-hidden="true">${navigationIcon(n.page)}</span><span>${n.name}</span></button>`).join('')}${secondary.length?`<button type="button" class="nav-more" aria-haspopup="dialog"><span class="nav-symbol" aria-hidden="true">${navigationIcon('more')}</span><span>更多</span></button>`:''}</nav><div class="profile"><div><b>${esc(me.name)}</b><div class="small muted">工号 ${esc(me.employee_no)}</div><div class="small muted stack">${me.admin?'管理员':me.people_manager?'人员管理':me.observer?'点检负责人':'点检操作人员'}</div></div><div><button type="button" id="changepwd">改密码</button> <button type="button" id="logout">退出</button></div></div></aside><main class="main" data-view="${page}">${demoBanner()}<header class="header row"><div><h1 id="pagetitle"></h1><span class="muted small pageintro" id="pageintro"></span></div><div class="datebar"><button type="button" id="prevday" aria-label="前一天">←</button><input id="date" type="date" value="${esc(day)}" aria-label="查看点检日期"><button type="button" id="nextday" aria-label="后一天">→</button><button type="button" id="today">今天</button>${me.advance_days?'<button type="button" id="tomorrow">明天点检</button>':''}</div></header><div id="connectionnotice" class="banner" role="status" hidden></div><div id="backgrounduploads" class="banner no-print" role="status" hidden></div><div id="daymetrics"></div><button type="button" id="toolshort" class="tool-shortcut no-print" hidden></button><div class="workbench"><div class="workbench-notices"><div id="toolexpiry" class="no-print"></div><div id="dailyconfirmation" class="no-print" hidden></div></div><div class="workbench-tasks"><div id="week" class="week"></div><div class="syncbar"><span id="syncstatus" role="status" aria-live="polite" aria-atomic="true">正在连接点检服务…</span><div class="sync-actions"><button type="button" id="refreshprogress">↻ 刷新</button></div></div><div id="content"></div></div></div><div class="footer">时间按北京时间显示。工作日包含调休，休息日按班组排班。</div></main>`;
  $$('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page));
  const more=$('.nav-more');if(more)more.onclick=showMore;
  $('#toolshort').onclick=()=>$('#toolexpiry')?.scrollIntoView?.({block:'start'});
  $('#refreshprogress').onclick=()=>load().catch(e=>toast(e.message));
  $('#date').onchange=()=>selectDay($('#date').value);$('#prevday').onclick=()=>selectDay(dateShift(day,-1));$('#nextday').onclick=()=>selectDay(dateShift(day,1));$('#today').onclick=()=>selectDay(me.today);
+ if($('#tomorrow'))$('#tomorrow').onclick=()=>{page='tasks';filter='pending';search='';selectDay(dateShift(me.today,1))};
  $('#logout').onclick=async()=>{resetBackgroundStatus();try{await api('/api/logout',{});closeDialog();loginPage()}catch(e){toast(e.message);refreshBackgroundStatus().catch(()=>{})}};
  $('#changepwd').onclick=()=>changePassword(false);refreshBackgroundStatus().catch(()=>{});dailyConfirmationUI?.mount('#dailyconfirmation');
  if(DEMO_MODE&&String(me.employee_no)==='900001'){$('#changepwd').disabled=true;$('#changepwd').title='演示主账号固定密码123456，其他演示账号可正常管理';$('#changepwd').setAttribute('aria-label','演示主账号密码受保护，固定为123456')}
@@ -179,8 +180,7 @@ function load(silent=false){
 }
 async function loadView(silent=false){
  if(!me||me.force_change||silent&&isEditing())return false;
- syncToolExpiry();
- if(['tasks','overview'].includes(page))dailyConfirmationUI?.refresh();else dailyConfirmationUI?.reset();
+ if(!['tasks','overview'].includes(page)){syncToolExpiry();dailyConfirmationUI?.reset()}
  const serial=++requestSerial,generation=authVersion,requestedDay=day,requestedPage=page,previousToday=me.today;
  const view=me.user_key+':'+requestedPage+':'+requestedDay,refresh=$('#refreshprogress');
  if(taskLoadFailure&&(taskLoadFailure.view!==view||taskLoadFailure.generation!==generation)){taskLoadFailure=null;connectionNotice('')}
@@ -194,12 +194,13 @@ async function loadView(silent=false){
    const data=await api('/api/admin');if(serial!==requestSerial||generation!==authVersion)return false;
    (requestedPage==='people'?renderPeople:renderSettings)(data);
   }else{
-   const data=await api('/api/tasks?date='+requestedDay+(requestedPage==='tasks'?'&scope=mine':''));if(serial!==requestSerial||generation!==authVersion)return false;
+   const initial=me.initial_tasks;delete me.initial_tasks;
+   const data=initial&&requestedDay===me.today&&requestedPage===(me.admin||me.observer?'overview':'tasks')?initial:await api('/api/tasks?date='+requestedDay+(requestedPage==='tasks'?'&scope=mine':''));if(serial!==requestSerial||generation!==authVersion)return false;
    const serverToday=data.server_time.slice(0,10);me.today=serverToday;
    if(requestedDay===previousToday&&serverToday!==previousToday){day=serverToday;$('#date').value=day;return await load(silent)}
    rows=requestedPage==='tasks'?data.tasks.filter(row=>row.worker_ids.includes(me.user_key)||row.delegated||(row.rule==='visit_once'&&canManageVisit(me.user_key))):data.tasks;calendarInfo=data;
-   let drafts=[];try{if(typeof DraftStore.list==='function')drafts=await DraftStore.list(me.user_key)}catch{}
-   if(serial!==requestSerial||generation!==authVersion)return false;localDrafts=drafts;taskDataStale=false;lastProgressRead=performance.now();
+   if(serial!==requestSerial||generation!==authVersion)return false;taskDataStale=false;lastProgressRead=performance.now();
+   if(typeof DraftStore.list==='function')DraftStore.list(me.user_key).then(drafts=>{if(serial===requestSerial&&generation===authVersion){localDrafts=drafts;renderDraftResume()}}).catch(()=>{});
    const active=silent?document.activeElement:null,focus=active?.id&&active.closest?.('.main')?{id:active.id,start:active.selectionStart,end:active.selectionEnd}:null;
    renderContent();
    if(focus){const restored=document.getElementById(focus.id);restored?.focus({preventScroll:true});if(restored&&Number.isInteger(focus.start))try{restored.setSelectionRange(focus.start,focus.end)}catch{}}
@@ -207,7 +208,7 @@ async function loadView(silent=false){
   }
   lastLoadedView=view;if(!['tasks','overview','report'].includes(requestedPage))lastLoadedAt=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date());
   if(['tasks','overview','report'].includes(requestedPage))taskLoadFailure=null;
-  syncStatus('已更新 '+lastLoadedAt+(requestedDay<me.today?' · 历史日期':requestedDay>me.today?' · 未来日期':''));connectionNotice('');return true;
+  syncStatus('已更新 '+lastLoadedAt+(requestedDay<me.today?' · 历史日期':requestedDay>me.today?' · 次日安排':''));connectionNotice('');setTimeout(()=>{if(serial===requestSerial&&generation===authVersion){syncToolExpiry();if(['tasks','overview'].includes(page))dailyConfirmationUI?.refresh()}},0);return true;
  }catch(error){
   if(error.obsolete||serial!==requestSerial||generation!==authVersion||!me)return false;
   const message=error.message+(lastLoadedView===view?'，正在显示上次成功加载的记录。':'');
@@ -228,7 +229,7 @@ function renderDraftResume(){
   if(me?.user_key!==ctx.user||authVersion!==ctx.authVersion)return;
   const request=noAdditions[Number(button.dataset.noadditionReceipt)];if(!request)return;
   const visible=rows.find(r=>r.instance_id===request.id);
-  if(visible?.day===me.today&&visible.can_submit)return confirmNoAddition(visible,ctx,request.key);
+  if(visible?.can_submit)return confirmNoAddition(visible,ctx,request.key);
   confirmSubmissionReceipt(ctx,{instance:request.id,client_id:request.clientId,mode:'no_addition'},()=>clearNoAdditionRequest(request.key,request.clientId));
  });
  $$('[data-resume]').forEach(button=>button.onclick=async()=>{
@@ -643,7 +644,7 @@ function confirmBackgroundConflict(ctx,id,snapshot){
    if(!current())return;
    closeDialog();
    const task=rows.find(row=>row.instance_id===id);
-   if(cancelled&&task?.can_submit&&(task.day===me.today||task.rule==='visit_once')){
+   if(cancelled&&task?.can_submit&&(task.can_submit)){
     const reopening=openCamera(id);
     toast('原提交编号已作废。照片和备注仍保留，请核对后重新提交。');
     await reopening;
@@ -660,7 +661,7 @@ function confirmNoAddition(task,ctx,key){
  if(me?.user_key!==ctx.user||authVersion!==ctx.authVersion)return;
  const id=task.instance_id, pending=readNoAdditionRequestId(key);
  showDialog(`<form id="noadditionform"><h2>${pending?'确认上次无添加提交':'登记无添加'}</h2><p>${esc(task.name)}</p>
-  <p class="small">${pending?'上次提交结果尚未确认。重试会核对同一条记录。':'确认当天确实没有添加化学品。系统会记录提交人和时间，并将本项标为完成。'}</p>
+  <p class="small">${pending?'上次提交结果尚未确认。重试会核对同一条记录。':'确认所选点检日期确实没有添加化学品。系统会记录提交人和时间，并将本项标为完成。'}</p>
   <p class="small muted">照片和备注草稿仍保留。完成后可继续拍照补充。</p>
   <div class="row stack"><button type="button" data-close>取消</button><button type="submit" id="confirmnoaddition" class="primary">${pending?'重试确认无添加':'确认提交无添加'}</button></div></form>`);
  const serial=dialogSerial, button=$('#confirmnoaddition');
@@ -715,7 +716,7 @@ async function detail(id){
  const chemical=r.task_id==='t44'&&r.continuous===true;
  const noAdditionKey=noAdditionRequestKey(ctx.user,id);
  const retryNoAddition=chemical&&(r.worker_ids?.includes(ctx.user)||r.delegated===true)&&!!readNoAdditionRequestId(noAdditionKey);
- const canNoAddition=chemical&&!!draft&&!pending&&(retryNoAddition||r.can_submit&&r.day===me.today&&r.completed_at==null);
+ const canNoAddition=chemical&&!!draft&&!pending&&(retryNoAddition||r.can_submit&&r.completed_at==null);
  const personalKey=personalNoPhotoKey(ctx.user,id), personalRetry=!!readPersonalNoPhoto(personalKey);
  const canPersonalNoPhoto=r.personal===true&&r.photo_required===false&&(r.can_submit||personalRetry);
  const cameraAction=r.can_submit||pending;
@@ -1465,3 +1466,4 @@ function renderPeople(x){const active=x.users.filter(u=>u.active);$('#content').
 function editPerson(u){showDialog(`<form id="personform"><h2>${u?'编辑人员':'新增人员'}</h2><label>姓名 *</label><input id="personname" required maxlength="30" value="${esc(u?.name||'')}" placeholder="请输入人员姓名"><div class="formgrid"><div><label for="personempno">工号 / 登录账号 *</label><input id="personempno" required inputmode="numeric" pattern="[0-9]+" maxlength="32" value="${esc(u?.employee_no||'')}"></div><div><label>部门（可选）</label><input id="persondept" maxlength="60" value="${esc(u?.department||'')}"></div></div><label>${u?'重置密码（留空保持原密码）':'初始密码'}</label><input id="personpassword" type="password" minlength="6" maxlength="128" value="${u?'':'123456'}" autocomplete="new-password"><div class="checklist stack"><label><input id="personadmin" type="checkbox" ${u?.admin?'checked':''} ${me.admin?'':'disabled'}>全部管理权限</label><label><input id="personobserver" type="checkbox" ${u?.observer?'checked':''} ${me.admin?'':'disabled'}>查看全员点检进度</label><label><input id="personmanager" type="checkbox" ${u?.people_manager?'checked':''} ${me.admin?'':'disabled'}>人员管理权限</label></div><p class="muted small">未勾选权限也可以完成分配给自己的点检。</p><div class="row stack"><button type="button" data-close>取消</button><button class="primary">保存人员</button></div></form>`);$('#personform').onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector('.primary');button.disabled=true;try{const result=await api('/api/admin/person',{key:u?.key,name:$('#personname').value,employee_no:$('#personempno').value,department:$('#persondept').value,password:$('#personpassword').value,admin:$('#personadmin').checked,observer:$('#personobserver').checked,people_manager:$('#personmanager').checked});closeDialog();toast('人员已保存');if(result.self_changed){me=await api('/api/me');shell();page=me.admin||me.people_manager?'people':'tasks'}await load()}catch(e){toast(e.message)}finally{button.disabled=false}}}
 function removePerson(u,x){const affected=x.tasks.filter(t=>t.workers.includes(u.key)||t.off_workers.includes(u.key));showDialog(`<form id="removeform"><h2>删除人员：${esc(u.name)}</h2><p>删除后该人员不能登录，历史点检记录、照片和原署名仍保留。</p><p class="muted small">涉及 ${affected.length}个项目。多人共用的项目可以由其他原有人员继续负责；只有此人负责的项目必须指定接替人。</p><label>接替人员</label><select id="replacement"><option value="">不新增接替人，保留其他原有人员</option>${x.users.filter(p=>p.active&&p.key!==u.key).map(p=>`<option value="${p.key}">${esc(p.name)}</option>`).join('')}</select>${affected.length?`<div class="affected-list">${affected.map(t=>`<div>${esc(t.name)}</div>`).join('')}</div>`:''}<div class="row stack"><button type="button" data-close>取消</button><button class="primary danger">确认删除人员</button></div></form>`);$('#removeform').onsubmit=async e=>{e.preventDefault();try{await api('/api/admin/person-remove',{key:u.key,replacement:$('#replacement').value});closeDialog();toast('人员已移除，历史记录保留');await load()}catch(e){toast(e.message)}}}
 function assignPerson(u,x){const ts=x.tasks.filter(t=>t.enabled!==false);showDialog(`<form id="assignform"><h2>分配点检项目 · ${esc(u.name)}</h2><p class="muted small">勾选后加入该项目的授权人员，多人共用的任务仍由任意一人完成即可。工作日任务不在休息日生成。</p><div class="tablewrap"><table><thead><tr><th>项目</th><th>工作日</th><th>休息日</th></tr></thead><tbody>${ts.map(t=>`<tr><td>${esc(t.name)}</td><td><input class="assigncheck" type="checkbox" data-assign-id="${t.id}" data-group="workers" ${t.workers.includes(u.key)?'checked':''}></td><td><input class="assigncheck" type="checkbox" data-assign-id="${t.id}" data-group="off_workers" ${t.off_workers.includes(u.key)?'checked':''}></td></tr>`).join('')}</tbody></table></div><div class="row stack"><button type="button" data-close>取消</button><button class="primary">保存项目分配</button></div></form>`,true);$('#assignform').onsubmit=async e=>{e.preventDefault();const assignments=ts.map(t=>{const out={id:t.id};for(const group of ['workers','off_workers']){const selected=$(`#assignform input[data-assign-id="${t.id}"][data-group="${group}"]`).checked;out[group]=t[group].filter(k=>k!==u.key);if(selected)out[group].push(u.key)}return out});const b=e.target.querySelector('.primary');b.disabled=true;try{await api('/api/admin/person-assign',{key:u.key,assignments});closeDialog();toast('项目分配已保存');await load()}catch(e){toast(e.message)}finally{b.disabled=false}}}
+
