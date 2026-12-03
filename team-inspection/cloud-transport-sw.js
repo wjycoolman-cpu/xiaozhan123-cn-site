@@ -7,6 +7,7 @@ self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 // The first navigation happens before this worker owns the page. Warm only
 // public HTML from the browser HTTP cache, without delaying activation or APIs.
 self.addEventListener('message',event=>{
+ if(event.data?.type==='inspection-capabilities'){event.ports?.[0]?.postMessage({binaryCapture:true});return}
  const path=event.data?.type==='warm-public-shell'?event.data.path:null;
  if(![ROOT+'/',ROOT+'/demo/'].includes(path))return;
  event.waitUntil((async()=>{

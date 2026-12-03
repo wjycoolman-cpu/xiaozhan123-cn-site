@@ -20,7 +20,7 @@ function createInspectionTransport(root,nativeFetch,origin=location.origin){
  const delay=()=>new Promise(resolve=>setTimeout(resolve,800));
  async function request(input){const u=new URL(input.url),name=nameFor(u),route=u.pathname.slice(root.length)+u.search;
   try{
-   const headers=new Headers();for(const k of ['Content-Type','X-CSRF-Token'])if(input.headers.has(k))headers.set(k,input.headers.get(k));
+   const headers=new Headers();for(const k of ['Content-Type','X-CSRF-Token','X-Inspection-Capture'])if(input.headers.has(k))headers.set(k,input.headers.get(k));
    headers.set('X-Inspection-Client','website-v1');const token=await session(name);if(token)headers.set('X-Inspection-Session',token);
    if(!token&&['/api/me','/demo/api/me'].includes(route.split('?')[0]))return reply(401,'请先登录');
    const body=['GET','HEAD'].includes(input.method)?undefined:await input.arrayBuffer(),retry=input.method==='GET'||/\/api\/login$/.test(u.pathname);let response,raw;
@@ -46,7 +46,7 @@ function installInspectionPageTransport(root){
  if(window.__inspectionPageTransport)return;
  const nativeFetch=window.fetch.bind(window),transport=createInspectionTransport(root.pathname.replace(/\/$/,''),nativeFetch,root.origin);
  window.fetch=(input,options)=>{const url=new URL(typeof input==='string'||input instanceof URL?input:input.url,root);return transport.matches(url)?transport.request(new Request(url,input instanceof Request?input:options)):nativeFetch(input,options)};
- window.__inspectionPageTransport=true;
+ window.__inspectionPageTransport=true;window.__inspectionBinaryTransport=true;
  const images=new Map(),queue=[];let activeImages=0;
  const workerOwnsImages=()=>navigator.serviceWorker?.controller?.scriptURL===new URL('cloud-transport-sw.js',root).href;
  function handImagesToWorker(){
@@ -101,6 +101,13 @@ function installInspectionPageTransport(root){
    a.href=object;a.download=link.download;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(object),60000);
   }catch(error){if(typeof toast==='function')toast(error.message)}
  },true);
+ function inspectTransportCapabilities(){
+  const worker=navigator.serviceWorker?.controller;if(!worker)return;window.__inspectionBinaryTransport=false;if(typeof MessageChannel==='undefined')return;
+  const channel=new MessageChannel(),timer=setTimeout(()=>channel.port1.close(),1500);
+  channel.port1.onmessage=event=>{clearTimeout(timer);window.__inspectionBinaryTransport=event.data?.binaryCapture===true;channel.port1.close()};
+  worker.postMessage({type:'inspection-capabilities'},[channel.port2]);
+ }
+ navigator.serviceWorker?.addEventListener('controllerchange',inspectTransportCapabilities);inspectTransportCapabilities();
  let loading=false,loaded=false;
  async function start(){
  if(loading||loaded)return;loading=true;

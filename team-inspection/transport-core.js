@@ -20,7 +20,7 @@ function createInspectionTransport(root,nativeFetch,origin=location.origin){
  const delay=()=>new Promise(resolve=>setTimeout(resolve,800));
  async function request(input){const u=new URL(input.url),name=nameFor(u),route=u.pathname.slice(root.length)+u.search;
   try{
-   const headers=new Headers();for(const k of ['Content-Type','X-CSRF-Token'])if(input.headers.has(k))headers.set(k,input.headers.get(k));
+   const headers=new Headers();for(const k of ['Content-Type','X-CSRF-Token','X-Inspection-Capture'])if(input.headers.has(k))headers.set(k,input.headers.get(k));
    headers.set('X-Inspection-Client','website-v1');const token=await session(name);if(token)headers.set('X-Inspection-Session',token);
    if(!token&&['/api/me','/demo/api/me'].includes(route.split('?')[0]))return reply(401,'请先登录');
    const body=['GET','HEAD'].includes(input.method)?undefined:await input.arrayBuffer(),retry=input.method==='GET'||/\/api\/login$/.test(u.pathname);let response,raw;

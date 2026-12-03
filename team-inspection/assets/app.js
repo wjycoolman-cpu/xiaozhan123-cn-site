@@ -51,7 +51,16 @@ async function api(path,body,ctx){
  const generation=authVersion,controller=typeof AbortController==='function'?new AbortController():null;
  const timeout=controller?setTimeout(()=>controller.abort(),body===undefined?40000:path==='/api/login'?40000:path==='/api/capture'?120000:90000):null;
  try{
-  const res=await fetch(url,{cache:'no-store',method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:body===undefined?undefined:JSON.stringify(body),...(controller?{signal:controller.signal}:{})});
+  let requestBody,requestHeaders=body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':csrf};
+  if(path==='/api/capture'&&typeof body?.jpeg==='string'&&me?.binary_capture&&window.__inspectionBinaryTransport){
+   const metadata={...body};delete metadata.jpeg;
+   const packed=new TextEncoder().encode(JSON.stringify(metadata));
+   const binary=atob(body.jpeg),bytes=new Uint8Array(binary.length);
+   for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+   requestBody=bytes;requestHeaders={'Content-Type':'image/jpeg','X-CSRF-Token':csrf,'X-Inspection-Capture':btoa(String.fromCharCode(...packed))};
+  }
+  if(requestBody===undefined&&body!==undefined)requestBody=JSON.stringify(body);
+  const res=await fetch(url,{cache:'no-store',method:body===undefined?'GET':'POST',headers:requestHeaders,body:requestBody,...(controller?{signal:controller.signal}:{})});
   let data;try{data=await res.json()}catch{const error=Error('服务暂时没有返回有效内容，请重试');error.code='network_error';throw error}
   if(generation!==authVersion)throw sessionChanged();if(ctx)assertSession(ctx);
   if(!res.ok){const error=Error(typeof data.error==='string'?data.error.replace(/Mac/g,'云端'):'请求失败');error.status=res.status;error.code=data.code;error.data=data;error.draft=data.draft;
@@ -730,8 +739,8 @@ async function detail(id){
    </div>`:`<p class="small muted">${r.completed_at?'本项已完成。':r.day!==me.today?'只能拍摄并提交当天的任务。':'你可查看该项目进度；拍照提交由授权操作人员完成。'}</p>`}</section>
   ${r.rule==='visit_once'?'<section class="stack"><h3>参观点检内容</h3><p class="small muted">逐项点击拍照；每项至少一张，最后统一提交。本机和 云端 可能显示同一张草稿照片。</p><div id="visitcategorylist" role="region" aria-label="参观点检各项照片"></div></section>':''}
   <h3 class="stack">提交记录</h3>${r.submissions.length?r.submissions.map(s=>`<div class="detail-event"><b>${esc(s.user)}</b> · ${stamp(s.at)} ${s.late?'<span class="badge amber">超时提交</span>':''}<br>${esc(s.note||'无备注')}${s.can_revoke?` <button type="button" data-revoke="${esc(s.id)}">撤销完成</button>`:''}</div>`).join(''):'<p class="muted">尚未提交</p>'}
-  ${(r.revoked_submissions||[]).map(s=>`<div class="detail-event"><b>${esc(s.user)}</b> · ${stamp(s.at)} · 已撤销<br>${esc(s.note||'无备注')}<div class="photos">${(s.photos||[]).map(p=>`<img src="${esc(appURL('/api/photo?id='+encodeURIComponent(p.id)))}" alt="${esc(p.category)}（已撤销）" data-photo="${esc(p.id)}">`).join('')}</div></div>`).join('')}
-  <div class="photos">${r.photos.map(p=>`<img src="${esc(appURL('/api/photo?id='+encodeURIComponent(p.id)))}" alt="${esc(p.category)}" data-photo="${esc(p.id)}">`).join('')}</div>
+  ${(r.revoked_submissions||[]).map(s=>`<div class="detail-event"><b>${esc(s.user)}</b> · ${stamp(s.at)} · 已撤销<br>${esc(s.note||'无备注')}<div class="photos">${(s.photos||[]).map(p=>`<img src="${esc(appURL('/api/photo?id='+encodeURIComponent(p.id)+'&thumbnail=1'))}" loading="lazy" decoding="async" alt="${esc(p.category)}（已撤销）" data-photo="${esc(p.id)}">`).join('')}</div></div>`).join('')}
+  <div class="photos">${r.photos.map(p=>`<img src="${esc(appURL('/api/photo?id='+encodeURIComponent(p.id)+'&thumbnail=1'))}" loading="lazy" decoding="async" alt="${esc(p.category)}" data-photo="${esc(p.id)}">`).join('')}</div>
   <h3 class="stack">延时记录</h3>${r.extensions.length?r.extensions.map(e=>`<div class="detail-event">${esc(e.user)} · ${stamp(e.requested_at)}<br>理由：${esc(e.reason)}<br>${hm(e.old_due)} → ${hm(e.new_due)} · ${e.state==='approved'?'已生效':e.state==='pending'?'审批已停用':e.state==='cancelled'?'任务已完成，申请结束':'已拒绝'}${e.decided_by?' · '+esc(e.decided_by):''}</div>`).join(''):'<p class="muted small">无延时申请</p>'}<button data-close class="stack">返回项目列表</button>`,true);
  if(r.rule==='visit_once'){
   const list=$('#visitcategorylist'), shownSerial=dialogSerial, own=!!(r.worker_ids?.includes(ctx.user)||r.delegated);
@@ -831,6 +840,7 @@ function cameraControls(ctx){
  for(const id of ['category','submitnote'])$('#'+id).disabled=!!(locked||ctx.captureBusy);
  if(ctx.task?.rule==='visit_once')renderVisitCameraOptions(ctx,photos,!!(locked||ctx.captureBusy||ctx.readOnly||ctx.pending));
  $('#retrydraft').disabled=!!(locked||ctx.busy);
+ $('#shutter').textContent=ctx.captureBusy?'正在保存…':'拍照';
  $('#shutter').disabled=!!(locked||ctx.captureBusy||ctx.cameraStarting||!ctx.cameraReady);
  $('#switchcamera').disabled=!!(locked||ctx.captureBusy||ctx.cameraStarting);
  $('#restartcamera').hidden=!ctx.cameraIssue||!!locked;
@@ -895,10 +905,10 @@ function resetBackgroundStatus(){
 function renderBackgroundStatus(){
  const node=$('#backgrounduploads');if(!node)return;
  const records=new Map(backgroundStatusRows.map(record=>[record.instance,record]));
- for(const job of backgroundSubmissions.values())if(backgroundCurrent(job))records.set(job.id,{instance:job.id,name:job.name,state:job.busy?job.stage:job.stage==='completed'||job.stage==='revoked'?job.stage:'paused'});
+ for(const job of backgroundSubmissions.values())if(backgroundCurrent(job))records.set(job.id,{instance:job.id,name:job.name,state:job.busy?job.stage:job.stage==='completed'||job.stage==='revoked'?job.stage:'paused',done:job.uploadDone,total:job.uploadTotal});
  const labels={uploading:'照片上传中',confirming:'提交确认中',paused:'失败待处理 · 从本机草稿继续或核对',completed:'服务器确认完成',revoked:'服务器确认已撤销'};
  for(const [id,record] of records)if(['completed','revoked'].includes(record.state))records.delete(id);node.hidden=!records.size;
- node.innerHTML=records.size?`<b>你的后台提交</b><ul>${[...records.values()].map(record=>`<li class="upload-${esc(record.state)}">${esc(record.name||'点检项目')} ${esc(record.instance.match(/:(\d{4}-\d{2}-\d{2})(?::|$)/)?.[1]||'')} · ${labels[record.state]||labels.paused}</li>`).join('')}</ul><p class="small">可以在系统内继续操作。锁屏或关闭浏览器可能暂停，重新打开后可从本机草稿继续。</p>`:'';
+ node.innerHTML=records.size?`<b>你的后台提交</b><ul>${[...records.values()].map(record=>`<li class="upload-${esc(record.state)}">${esc(record.name||'点检项目')} ${esc(record.instance.match(/:(\d{4}-\d{2}-\d{2})(?::|$)/)?.[1]||'')} · ${labels[record.state]||labels.paused}${record.state==='uploading'&&record.total?' '+(record.done||0)+' / '+record.total+' 张':''}</li>`).join('')}</ul><p class="small">可以在系统内继续操作。锁屏或关闭浏览器可能暂停，重新打开后可从本机草稿继续。</p>`:'';
 }
 async function refreshBackgroundStatus(){
  if(!me||me.force_change||!$('#backgrounduploads'))return;
@@ -958,7 +968,7 @@ async function finishBackgroundSubmission(job){
  if(!draft.submission_photos.length){
   const plan=draft.background_submission;
   let remote=await api('/api/draft?instance='+encodeURIComponent(job.id),undefined,job),nextTicket=null;
-  draft=await readBackgroundDraft(job);let matches=frozenPhotoMatches(draft,remote);
+  draft=await readBackgroundDraft(job);let matches=frozenPhotoMatches(draft,remote);job.uploadTotal=plan.photos.length;job.uploadDone=matches.filter(Boolean).length;renderBackgroundStatus();
   for(let i=0;i<plan.photos.length;i++){
    if(matches[i])continue;
    let chained=captureTicketUsable(nextTicket)?nextTicket:null;nextTicket=null;
@@ -974,7 +984,7 @@ async function finishBackgroundSubmission(job){
     draft=await readBackgroundDraft(job);
     if(draft.submission_photos.length)break;
     remote=verifyCaptureReceipt(photo,local.local_id);
-    matches=frozenPhotoMatches(draft,remote);
+    matches=frozenPhotoMatches(draft,remote);job.uploadDone=matches.filter(Boolean).length;renderBackgroundStatus();
     if(!photo.selected||matches[i]!==photo.id)throw Error('云端 选片发生变化，本机原照片仍保留');
     if(captureTicketUsable(photo.next_ticket)&&photo.next_ticket.token!==ticket.token)nextTicket=photo.next_ticket;
     break;
@@ -1213,8 +1223,8 @@ async function openCamera(id,confirmOnly=false,initialCategory=null){
    if(draftContext!==ctx||draftLocked(ctx)||ctx.photoConflict||ctx.resolvingPhotos)return;
    if(d.photos.length>=30)throw Error('一次最多提交30张照片');
    if(!ctx.cameraReady||!cameraFrameReady(ctx)){cameraInterrupted(ctx);return}
-   const v=$('#video'),canvas=document.createElement('canvas'),ratio=Math.min(1,1600/Math.max(v.videoWidth,v.videoHeight));canvas.width=Math.max(1,Math.round(v.videoWidth*ratio));canvas.height=Math.max(1,Math.round(v.videoHeight*ratio));canvas.getContext('2d').drawImage(v,0,0,canvas.width,canvas.height);
-   const p={local_id:draftID(),jpeg:canvas.toDataURL('image/jpeg',.9).split(',')[1],category:captureCategory};
+   const encoded=await PhotoEncode.encode($('#video'));assertSession(ctx);
+   const p={local_id:draftID(),jpeg:encoded.jpeg,category:captureCategory};
    const saved=await DraftStore.mutate(ctx.user,id,x=>{
     assertSession(ctx);if(x.submission_photos)return;
     if(x.photos.length>=30)throw Error('一次最多提交30张照片');
@@ -1300,7 +1310,7 @@ function forgetCameraPreview(ctx,id){
 function cameraPreviewSrc(ctx,photo){
  const existing=ctx.localPreviews?.get(photo.local_id);
  if(existing)return existing.src;
- if(!photo.jpeg)return !ctx.initializing&&photo.id?appURL('/api/photo?id='+encodeURIComponent(photo.id)):'';
+ if(!photo.jpeg)return !ctx.initializing&&photo.id?appURL('/api/photo?id='+encodeURIComponent(photo.id)+'&thumbnail=1'):'';
  const preview={src:'data:image/jpeg;base64,'+photo.jpeg,objectURL:false};
  if(photo.local_id&&ctx.localPreviews&&typeof URL!=='undefined'&&URL.createObjectURL&&URL.revokeObjectURL&&typeof atob==='function'){
   try{
@@ -1315,11 +1325,17 @@ function cameraPreviewSrc(ctx,photo){
 function renderCaptures(){
  const ctx=draftContext,list=$('#capturelist');if(!ctx||!list)return;
  const visibleIDs=new Set(captures.map(p=>p.local_id));
- const content=captures.map((p,i)=>{
-  const src=cameraPreviewSrc(ctx,p);
-  return `<figure>${src?`<img src="${esc(src)}" alt="${esc(p.category)}">`:''}<figcaption>${esc(p.category)} · ${p.id?'已上传到云端':'本机草稿待上传'}</figcaption><button data-remove="${i}" aria-label="移除第${i+1}张${esc(p.category)}照片，不提交">移除，不提交</button></figure>`;
- }).join('');
- list.innerHTML=content;
+ const nodes=new Map([...list.children].map(node=>[node.dataset.localId,node]));
+ captures.forEach((p,i)=>{
+  let figure=nodes.get(p.local_id);
+  if(!figure){figure=document.createElement('figure');figure.dataset.localId=p.local_id;figure.innerHTML='<img decoding="async"><figcaption></figcaption><button>移除，不提交</button>'}
+  const src=cameraPreviewSrc(ctx,p),img=figure.querySelector('img');img.hidden=!src;
+  if(src&&img.getAttribute('src')!==src)img.src=src;img.alt=p.category;
+  figure.querySelector('figcaption').textContent=p.category+' · '+(p.id?'已上传到云端':'本机草稿待上传');
+  const button=figure.querySelector('button');button.dataset.remove=i;button.setAttribute('aria-label','移除第'+(i+1)+'张'+p.category+'照片，不提交');
+  if(list.children[i]!==figure)list.insertBefore(figure,list.children[i]||null);
+ });
+ for(const node of [...list.children])if(!visibleIDs.has(node.dataset.localId))node.remove();
  for(const id of ctx.localPreviews?.keys()||[])if(!visibleIDs.has(id))forgetCameraPreview(ctx,id);
  $$('[data-remove]').forEach(b=>b.onclick=async()=>{
   if(draftContext!==ctx||ctx.initializing||draftLocked(ctx)||ctx.photoConflict||ctx.resolvingPhotos||ctx.captureBusy||ctx.resolvingNote)return;
