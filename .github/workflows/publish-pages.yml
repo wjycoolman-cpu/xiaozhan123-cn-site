@@ -42,7 +42,15 @@ jobs:
           current_piano=json.loads(base64.b64decode(envelope['payload']))['url'].split('xiaozhan123.cn/',1)[1]
           keep_piano={current_piano,newest_piano}
           assert current_piano in piano_files
+          # Zhiyu: publish the current APK and its corresponding source.
+          # Historical releases remain available in Git.
+          zhiyu_files={n for n in files if n.startswith('zhiyu/android/releases/') and (n.endswith('.apk') or n.endswith('-source.zip'))}
+          zhiyu_channel=json.loads((root/'zhiyu/android/latest.json').read_text())
+          zhiyu_keep={zhiyu_channel[key].split('https://xiaozhan123.cn/',1)[1] for key in ('apkUrl','sourceUrl')}
+          assert zhiyu_keep.issubset(zhiyu_files)
           for name in filter(None,files):
+              if name in zhiyu_files and name not in zhiyu_keep:
+                  continue
               if name in piano_files and name not in keep_piano:
                   continue
               if name.startswith('.github/'):
