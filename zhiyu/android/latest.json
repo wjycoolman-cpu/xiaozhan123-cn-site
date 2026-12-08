@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "packageName": "cn.xiaozhan.zhiyu",
-  "versionCode": 20261220,
-  "versionName": "0.4.10",
+  "versionCode": 20261221,
+  "versionName": "0.4.11",
   "minSdk": 28,
-  "apkUrl": "https://xiaozhan123.cn/zhiyu/android/releases/Zhiyu-0.4.10-arm64-v8a.apk",
-  "sizeBytes": 28279967,
-  "sha256": "091902b9d6969a17c763c9b320cfad62566aeab5f7aabe61f598ba3cd0b034d5",
-  "sourceUrl": "https://xiaozhan123.cn/zhiyu/android/releases/Zhiyu-0.4.10-source.zip"
+  "apkUrl": "https://xiaozhan123.cn/zhiyu/android/releases/Zhiyu-0.4.11-arm64-v8a.apk",
+  "sizeBytes": 28298355,
+  "sha256": "a9d29d4ef01f1be8f0a71f7c2c23777bd141d73887004a8fd6092e2cc7e893f9",
+  "sourceUrl": "https://xiaozhan123.cn/zhiyu/android/releases/Zhiyu-0.4.11-source.zip"
 }

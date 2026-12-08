@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "productId": "zhiyu",
+  "endpoint": "",
+  "state": "unavailable",
+  "reason": "receiver_environment_invalid",
+  "receiptsRequired": true
+}
