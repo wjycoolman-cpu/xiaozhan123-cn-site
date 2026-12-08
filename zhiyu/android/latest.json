@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "packageName": "cn.xiaozhan.zhiyu",
+  "versionCode": 20261219,
+  "versionName": "0.4.9",
+  "minSdk": 28,
+  "apkUrl": "https://xiaozhan123.cn/zhiyu/android/releases/Zhiyu-0.4.9-arm64-v8a.apk",
+  "sizeBytes": 28276335,
+  "sha256": "e239e4dbf59cf90148082403b0a57783c943a065a2558370ca635c1cf94978dd",
+  "sourceUrl": "https://xiaozhan123.cn/zhiyu/android/releases/Zhiyu-0.4.9-source.zip"
+}
